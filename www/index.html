@@ -1,0 +1,2421 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Финансовый конструктор</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      user-select: none;
+    }
+
+    /* Светлый фон-сетка как в Miro */
+    .canvas-bg {
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1.15px, transparent 1.15px);
+      background-size: 24px 24px;
+    }
+
+    /* ЕДИНАЯ фирменная анимация появления блоков: «надутый шар» */
+    @keyframes balloonInflate {
+      0% {
+        opacity: 0;
+        transform: scale(0.15);
+      }
+      55% {
+        opacity: 1;
+        transform: scale(1.08);
+      }
+      78% {
+        opacity: 1;
+        transform: scale(0.96);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .node-enter {
+      transform-origin: center center;
+      animation: balloonInflate 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Вылетающее меню выбора */
+    @keyframes slideDown {
+      0% { opacity: 0; transform: translateY(-6px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .popover-enter {
+      animation: slideDown 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Пульсация при обновлении суммы */
+    @keyframes valueBump {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+
+    .value-bump {
+      animation: valueBump 0.32s ease;
+    }
+
+    /* Мягкое свечение для лампочки */
+    @keyframes bulbPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0px rgba(245, 158, 11, 0)); }
+      50% { transform: scale(1.15); filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.75)); }
+    }
+
+    .bulb-anim {
+      display: inline-block;
+      animation: bulbPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translate(-50%, 24px) scale(0.95); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+
+    .toast-enter {
+      animation: toastIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes checkRing {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .check-highlight {
+      animation: checkRing 1.6s ease-out infinite;
+    }
+
+    @keyframes tabPlusRing {
+      0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.6); }
+      70% { box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+    }
+
+    .tab-plus-highlight {
+      animation: tabPlusRing 1.5s ease-out infinite;
+    }
+
+    /* Карточка блока */
+    .node-card {
+      position: absolute;
+      touch-action: none;
+      cursor: grab;
+      transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .node-card:active,
+    .node-card.dragging {
+      cursor: grabbing;
+      z-index: 50 !important;
+      box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.16), 0 8px 16px -6px rgba(15, 23, 42, 0.08);
+    }
+
+    .node-card input,
+    .node-card textarea,
+    .node-card button,
+    .node-card select {
+      user-select: text;
+      cursor: pointer;
+    }
+
+    .node-card input,
+    .node-card textarea {
+      cursor: text;
+    }
+
+    /* Плавные SVG-линии */
+    #links-layer path {
+      fill: none;
+      stroke-linecap: round;
+      transition: stroke 0.25s ease;
+    }
+
+    /* Скрытие стрелочек у number input */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    /* Стилизация скроллбара */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Вьюпорт и увеличенный холст 2600x1800 */
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+      background-color: #e2e8f0;
+    }
+
+    #viewport.panning {
+      cursor: grabbing;
+    }
+
+    #board {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 2600px;
+      height: 1800px;
+      transform-origin: 0 0;
+      border-radius: 28px;
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 30px 70px -20px rgba(15, 23, 42, 0.16);
+      overflow: hidden;
+    }
+
+    .screen-overlay {
+      user-select: text;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- ==================== ЭКРАН 1: СХЕМА (ХОЛСТ) ==================== -->
+  <section id="screen-schema" class="fixed inset-0 z-10">
+    <!-- Панель вкладок в верхнем левом углу -->
+    <nav
+      id="tabs-bar"
+      class="fixed top-3 left-3 sm:top-4 sm:left-4 z-40 flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-lg shadow-slate-900/5 px-2 py-1.5 rounded-2xl max-w-[92vw] sm:max-w-[44vw] overflow-x-auto no-scrollbar"
+    >
+      <div id="tabs-list" class="flex items-center gap-1"></div>
+      <button
+        id="add-tab-btn"
+        class="shrink-0 w-8 h-8 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-600 flex items-center justify-center font-bold transition-all"
+        title="Добавить новую вкладку"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </button>
+    </nav>
+
+    <!-- Верхняя компактная панель управления холстом -->
+    <header class="fixed top-16 left-3 sm:top-4 sm:left-auto sm:right-4 z-40 flex items-center gap-1.5 sm:gap-2 bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-lg shadow-slate-900/5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl max-w-[94vw]">
+      <button
+        id="add-block-btn"
+        class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-semibold text-xs sm:text-sm px-3.5 py-2 sm:px-4 sm:py-2 rounded-xl shadow-md shadow-slate-900/15 transition-all whitespace-nowrap"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        <span>Добавить блок</span>
+      </button>
+
+      <div class="h-6 w-px bg-slate-200"></div>
+
+      <button
+        id="load-example-btn"
+        class="flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 font-medium text-xs sm:text-sm px-2.5 py-2 sm:px-3 sm:py-2 rounded-xl transition-all whitespace-nowrap"
+        title="Загрузить готовый пример со связями"
+      >
+        <span>✨</span>
+        <span>Пример</span>
+      </button>
+
+      <button
+        id="clear-canvas-btn"
+        class="flex items-center justify-center bg-slate-100 hover:bg-rose-50 hover:text-rose-600 active:scale-95 text-slate-500 p-2 rounded-xl transition-all"
+        title="Очистить текущую вкладку"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18"/>
+          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Панель масштаба (зума) в правом нижнем углу -->
+    <div class="fixed bottom-20 sm:bottom-5 right-3 sm:right-5 z-40 flex items-center gap-1 bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-lg shadow-slate-900/5 p-1 rounded-2xl">
+      <button
+        id="zoom-out-btn"
+        class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center font-bold text-base transition-all"
+        title="Отдалить"
+      >−</button>
+      <button
+        id="zoom-reset-btn"
+        class="px-2 h-8 rounded-xl hover:bg-slate-100 text-xs font-semibold text-slate-600 min-w-[48px] text-center transition-all"
+        title="Сбросить масштаб и центрировать"
+      >100%</button>
+      <button
+        id="zoom-in-btn"
+        class="w-8 h-8 rounded-xl hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center font-bold text-base transition-all"
+        title="Приблизить"
+      >+</button>
+    </div>
+
+    <!-- Приветствие на пустом холсте -->
+    <div
+      id="empty-state"
+      class="fixed inset-0 flex flex-col items-center justify-center pointer-events-none z-10 px-6 text-center transition-opacity duration-300"
+    >
+      <div class="bg-white/85 backdrop-blur-sm border border-slate-200/80 rounded-3xl px-7 py-6 shadow-sm max-w-md">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3.5 text-2xl">
+          💡
+        </div>
+        <h1 class="text-lg sm:text-2xl font-bold text-slate-800 mb-2">
+          Нажми «+ Добавить блок», чтобы начать
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+          Создавай категории, привязывай части, добавляй описания и фиксируй операции — всё посчитается автоматически.
+        </p>
+      </div>
+    </div>
+
+    <!-- Вьюпорт с увеличенным холстом 2600x1800px -->
+    <div id="viewport">
+      <div id="board" class="canvas-bg">
+        <svg id="links-layer" class="absolute inset-0 w-full h-full pointer-events-none z-10" width="2600" height="1800"></svg>
+        <main id="canvas-nodes" class="absolute inset-0 w-full h-full z-20"></main>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ЭКРАН 2: ОПЕРАЦИИ ==================== -->
+  <section
+    id="screen-operations"
+    class="screen-overlay fixed inset-0 z-30 bg-slate-50 hidden overflow-y-auto custom-scroll pb-24"
+  >
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
+      <div class="flex items-center justify-between gap-3 mb-5">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Операции</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Записывай доходы и расходы — они сами прилетают в блоки на схеме</p>
+        </div>
+        <div id="ops-currency-badge" class="shrink-0 text-xs font-bold bg-white border border-slate-200 text-slate-700 px-3 py-1.5 rounded-xl shadow-sm">
+          ₽ RUB
+        </div>
+      </div>
+
+      <!-- Сводка за период -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5 mb-5">
+        <div class="bg-white border border-emerald-200/80 rounded-2xl p-3 sm:p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 mb-1">Доходы</div>
+          <div id="ops-total-income" class="text-sm sm:text-xl font-extrabold text-emerald-700 truncate">0 ₽</div>
+        </div>
+        <div class="bg-white border border-rose-200/80 rounded-2xl p-3 sm:p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-rose-600 mb-1">Расходы</div>
+          <div id="ops-total-expense" class="text-sm sm:text-xl font-extrabold text-rose-700 truncate">0 ₽</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Итого</div>
+          <div id="ops-total-balance" class="text-sm sm:text-xl font-extrabold text-white truncate">0 ₽</div>
+        </div>
+      </div>
+
+      <!-- Карточка ввода новой операции -->
+      <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-5 shadow-sm mb-6">
+        <div class="flex items-center justify-between mb-3.5">
+          <h2 class="text-sm sm:text-base font-bold text-slate-800">Новая запись</h2>
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+            <button
+              id="op-type-income"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700"
+            >+ Доход</button>
+            <button
+              id="op-type-expense"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-rose-500 text-white shadow-sm"
+            >− Расход</button>
+          </div>
+        </div>
+
+        <form id="op-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Дата</label>
+            <input
+              id="op-date"
+              type="date"
+              required
+              class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition-all"
+            />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Сумма</label>
+            <input
+              id="op-amount"
+              type="number"
+              step="any"
+              min="0.01"
+              required
+              placeholder="Например: 1500"
+              class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none transition-all"
+            />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Категория (с любой вкладки)</label>
+            <select
+              id="op-category"
+              class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition-all"
+            ></select>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Часть категории (необязательно)</label>
+            <select
+              id="op-part"
+              class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition-all"
+            ></select>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Короткая заметка</label>
+            <input
+              id="op-note"
+              type="text"
+              placeholder="Например: Кэшбэк за продукты или покупка 2 акций"
+              class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition-all"
+            />
+          </div>
+
+          <div class="sm:col-span-2 pt-1">
+            <button
+              type="submit"
+              class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm py-3 rounded-xl shadow-md shadow-slate-900/10 transition-all"
+            >
+              Добавить операцию и обновить схему
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Фильтр периода и список операций -->
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-slate-800">История по датам</h2>
+        <select
+          id="ops-period-filter"
+          class="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none"
+        >
+          <option value="all">За всё время</option>
+          <option value="month">За этот месяц</option>
+          <option value="year">За этот год</option>
+        </select>
+      </div>
+
+      <div id="ops-list" class="flex flex-col gap-3"></div>
+    </div>
+  </section>
+
+  <!-- ==================== ЭКРАН 3: НАСТРОЙКИ ==================== -->
+  <section
+    id="screen-settings"
+    class="screen-overlay fixed inset-0 z-30 bg-slate-50 hidden overflow-y-auto custom-scroll pb-24"
+  >
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 flex flex-col gap-5">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Настройки</h1>
+        <p class="text-xs sm:text-sm text-slate-500">Выбор валюты и сохранение данных в аккаунте</p>
+      </div>
+
+      <!-- Выбор валюты -->
+      <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-5 shadow-sm">
+        <h2 class="text-sm sm:text-base font-bold text-slate-800 mb-1">Валюта приложения</h2>
+        <p class="text-xs text-slate-500 mb-3.5">При смене валюты все суммы на холсте, в итогах и в списке операций обновятся мгновенно.</p>
+        <div id="currency-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+      </div>
+
+      <!-- Блок аккаунта и синхронизации -->
+      <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h2 class="text-sm sm:text-base font-bold text-slate-800">Аккаунт и облако</h2>
+          <span id="sync-status-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            Локально
+          </span>
+        </div>
+        <p class="text-xs text-slate-500 mb-4">
+          Войди или зарегистрируйся, чтобы твои схемы, вкладки и операции не потерялись. Пока ты не вошёл, всё сохраняется прямо в браузере.
+        </p>
+
+        <!-- Если пользователь не вошёл -->
+        <div id="auth-logged-out">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl mb-3.5">
+            <button
+              id="auth-tab-login"
+              type="button"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all"
+            >Вход</button>
+            <button
+              id="auth-tab-register"
+              type="button"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition-all"
+            >Регистрация</button>
+          </div>
+
+          <form id="auth-form" class="flex flex-col gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Email</label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                placeholder="you@example.com"
+                class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Пароль</label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                minlength="6"
+                placeholder="Минимум 6 символов"
+                class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none"
+              />
+            </div>
+            <button
+              id="auth-submit-btn"
+              type="submit"
+              class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm py-2.5 rounded-xl shadow-md shadow-indigo-600/20 transition-all"
+            >
+              Войти
+            </button>
+          </form>
+        </div>
+
+        <!-- Если пользователь вошёл -->
+        <div id="auth-logged-in" class="hidden">
+          <div class="flex items-center justify-between gap-3 bg-emerald-50 border border-emerald-200/80 rounded-2xl p-3.5 mb-3">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-emerald-700">Вы вошли как</div>
+              <div id="auth-user-email" class="text-sm font-bold text-slate-900 truncate"></div>
+            </div>
+            <button
+              id="auth-sync-now-btn"
+              type="button"
+              class="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition-all"
+            >
+              Синхронизировать
+            </button>
+          </div>
+          <button
+            id="auth-logout-btn"
+            type="button"
+            class="w-full bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 font-semibold text-sm py-2.5 rounded-xl transition-all"
+          >
+            Выйти из аккаунта
+          </button>
+        </div>
+      </div>
+
+      <!-- Быстрый сброс / пример -->
+      <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800">Данные в этом браузере</h2>
+          <p class="text-xs text-slate-500">Загрузить тестовую схему или очистить всё приложение</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="settings-example-btn" type="button" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition-all">✨ Пример</button>
+          <button id="settings-reset-btn" type="button" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-all">Сбросить всё</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== НИЖНЯЯ НАВИГАЦИЯ (3 КНОПКИ) ==================== -->
+  <nav class="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl shadow-slate-900/10 p-1.5 rounded-2xl">
+    <button
+      data-screen="schema"
+      class="nav-btn flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-slate-900 text-white shadow-sm"
+    >
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="9" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4M17.5 10v2.5a1.5 1.5 0 01-1.5 1.5h-2"/></svg>
+      <span>Схема</span>
+    </button>
+    <button
+      data-screen="operations"
+      class="nav-btn flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-slate-100"
+    >
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      <span>Операции</span>
+    </button>
+    <button
+      data-screen="settings"
+      class="nav-btn flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-slate-100"
+    >
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      <span>Настройки</span>
+    </button>
+  </nav>
+
+  <!-- Всплывающая подсказка с лампочкой -->
+  <div
+    id="bulb-toast"
+    class="fixed bottom-20 sm:bottom-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92vw] sm:max-w-lg"
+  >
+    <div class="toast-enter flex items-start sm:items-center gap-3.5 bg-white/95 backdrop-blur-md border border-amber-200 shadow-xl shadow-amber-900/10 rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4">
+      <div class="w-10 h-10 shrink-0 rounded-xl bg-amber-50 border border-amber-200/70 flex items-center justify-center text-xl">
+        <span class="bulb-anim">💡</span>
+      </div>
+      <p id="bulb-toast-text" class="text-xs sm:text-sm font-medium text-slate-700 leading-snug pr-1"></p>
+      <button
+        id="close-toast-btn"
+        class="shrink-0 text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
+        title="Понятно"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Мини-уведомление (вместо alert) -->
+  <div id="mini-notice" class="fixed top-20 sm:top-20 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none">
+    <div id="mini-notice-text" class="bg-slate-900/90 backdrop-blur-md text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-xl shadow-lg"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ============ НАСТРОЙКИ И ВАЛЮТЫ ============
+    const CURRENCIES = [
+      { code: 'RUB', symbol: '₽', name: 'Российский рубль' },
+      { code: 'UZS', symbol: 'сум', name: 'Узбекский сум' },
+      { code: 'USD', symbol: '$', name: 'Доллар США' },
+      { code: 'EUR', symbol: '€', name: 'Евро' },
+      { code: 'KZT', symbol: '₸', name: 'Казахстанский тенге' },
+      { code: 'UAH', symbol: '₴', name: 'Украинская гривна' }
+    ];
+
+    const CATEGORY_COLORS = [
+      { id: 'orange',  name: 'Оранжевый', hex: '#f97316', border: '#fdba74', soft: '#fff7ed', text: '#c2410c' },
+      { id: 'emerald', name: 'Зелёный',   hex: '#10b981', border: '#6ee7b7', soft: '#ecfdf5', text: '#047857' },
+      { id: 'indigo',  name: 'Индиго',    hex: '#6366f1', border: '#a5b4fc', soft: '#eef2ff', text: '#4338ca' },
+      { id: 'sky',     name: 'Голубой',   hex: '#0ea5e9', border: '#7dd3fc', soft: '#f0f9ff', text: '#0369a1' },
+      { id: 'rose',    name: 'Розовый',   hex: '#f43f5e', border: '#fda4af', soft: '#fff1f2', text: '#be123c' },
+      { id: 'amber',   name: 'Янтарный',  hex: '#f59e0b', border: '#fcd34d', soft: '#fffbeb', text: '#b45309' }
+    ];
+
+    const LOCAL_KEY = 'finance_mindmap_state_v2';
+    const BOARD_W = 2600;
+    const BOARD_H = 1800;
+    const MIN_SCALE = 0.45;
+    const MAX_SCALE = 2.0;
+
+    // ============ FIREBASE ИНИЦИАЛИЗАЦИЯ (С ФОЛБЭКОМ НА LOCALSTORAGE) ============
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let currentUser = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'finance-mindmap-app';
+
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        const cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        fbApp = initializeApp(cfg);
+        fbAuth = getAuth(fbApp);
+        fbDb = getFirestore(fbApp);
+      }
+    } catch (e) {
+      console.warn('Firebase не настроен, используется локальное сохранение:', e);
+    }
+
+    // ============ СОСТОЯНИЕ ПРИЛОЖЕНИЯ ============
+    function createTabObject(id, name) {
+      return {
+        id,
+        name,
+        nodes: [],
+        nextId: 1,
+        zCounter: 10,
+        toastShownForCategory: new Set(),
+        twoCatsHintShown: false,
+        bigCatHintShown: new Set(),
+        highlightedCategoryId: null,
+        camera: null
+      };
+    }
+
+    const appState = {
+      currency: 'RUB',
+      tabs: [createTabObject(1, 'Вкладка 1')],
+      activeTabId: 1,
+      nextTabId: 2,
+      editingTabId: null,
+      operations: [],
+      nextOpId: 1,
+      currentScreen: 'schema'
+    };
+
+    let state = appState.tabs[0];
+    let camera = { x: 0, y: 0, scale: 1 };
+    let miniNoticeTimer = null;
+    let opType = 'expense';
+    let authMode = 'login';
+
+    // ============ ССЫЛКИ НА DOM ============
+    const screenSchema = document.getElementById('screen-schema');
+    const screenOperations = document.getElementById('screen-operations');
+    const screenSettings = document.getElementById('screen-settings');
+    const navButtons = document.querySelectorAll('.nav-btn');
+
+    const viewportEl = document.getElementById('viewport');
+    const boardEl = document.getElementById('board');
+    const tabsListEl = document.getElementById('tabs-list');
+    const addTabBtn = document.getElementById('add-tab-btn');
+    const zoomOutBtn = document.getElementById('zoom-out-btn');
+    const zoomResetBtn = document.getElementById('zoom-reset-btn');
+    const zoomInBtn = document.getElementById('zoom-in-btn');
+    const canvasNodesEl = document.getElementById('canvas-nodes');
+    const linksLayerEl = document.getElementById('links-layer');
+    const emptyStateEl = document.getElementById('empty-state');
+    const addBlockBtn = document.getElementById('add-block-btn');
+    const loadExampleBtn = document.getElementById('load-example-btn');
+    const clearCanvasBtn = document.getElementById('clear-canvas-btn');
+    const bulbToastEl = document.getElementById('bulb-toast');
+    const bulbToastTextEl = document.getElementById('bulb-toast-text');
+    const closeToastBtn = document.getElementById('close-toast-btn');
+    const miniNoticeEl = document.getElementById('mini-notice');
+    const miniNoticeTextEl = document.getElementById('mini-notice-text');
+
+    // DOM операций
+    const opsCurrencyBadge = document.getElementById('ops-currency-badge');
+    const opsTotalIncomeEl = document.getElementById('ops-total-income');
+    const opsTotalExpenseEl = document.getElementById('ops-total-expense');
+    const opsTotalBalanceEl = document.getElementById('ops-total-balance');
+    const opTypeIncomeBtn = document.getElementById('op-type-income');
+    const opTypeExpenseBtn = document.getElementById('op-type-expense');
+    const opForm = document.getElementById('op-form');
+    const opDateInput = document.getElementById('op-date');
+    const opAmountInput = document.getElementById('op-amount');
+    const opCategorySelect = document.getElementById('op-category');
+    const opPartSelect = document.getElementById('op-part');
+    const opNoteInput = document.getElementById('op-note');
+    const opsPeriodFilter = document.getElementById('ops-period-filter');
+    const opsListEl = document.getElementById('ops-list');
+
+    // DOM настроек
+    const currencyGrid = document.getElementById('currency-grid');
+    const syncStatusBadge = document.getElementById('sync-status-badge');
+    const authLoggedOut = document.getElementById('auth-logged-out');
+    const authLoggedIn = document.getElementById('auth-logged-in');
+    const authTabLogin = document.getElementById('auth-tab-login');
+    const authTabRegister = document.getElementById('auth-tab-register');
+    const authForm = document.getElementById('auth-form');
+    const authEmailInput = document.getElementById('auth-email');
+    const authPasswordInput = document.getElementById('auth-password');
+    const authSubmitBtn = document.getElementById('auth-submit-btn');
+    const authUserEmailEl = document.getElementById('auth-user-email');
+    const authSyncNowBtn = document.getElementById('auth-sync-now-btn');
+    const authLogoutBtn = document.getElementById('auth-logout-btn');
+    const settingsExampleBtn = document.getElementById('settings-example-btn');
+    const settingsResetBtn = document.getElementById('settings-reset-btn');
+
+    // ============ ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ============
+    function getColor(colorId) {
+      return CATEGORY_COLORS.find(c => c.id === colorId) || CATEGORY_COLORS[0];
+    }
+
+    function getCurrency() {
+      return CURRENCIES.find(c => c.code === appState.currency) || CURRENCIES[0];
+    }
+
+    function formatMoney(num) {
+      const cur = getCurrency();
+      const n = Number(num) || 0;
+      const formatted = Math.abs(n).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+      const sign = n < 0 ? '−' : '';
+      return cur.symbol.length > 1
+        ? `${sign}${formatted} ${cur.symbol}`
+        : `${sign}${formatted} ${cur.symbol}`;
+    }
+
+    function showNotice(text) {
+      miniNoticeTextEl.textContent = text;
+      miniNoticeEl.classList.remove('hidden');
+      clearTimeout(miniNoticeTimer);
+      miniNoticeTimer = setTimeout(() => {
+        miniNoticeEl.classList.add('hidden');
+      }, 2500);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function getNode(id, tab = state) {
+      return tab.nodes.find(n => n.id === id);
+    }
+
+    function getCategoryTotal(categoryId, tab = state) {
+      return tab.nodes
+        .filter(n => n.type === 'part' && n.parentId === categoryId)
+        .reduce((sum, part) => sum + (Number(part.amount) || 0), 0);
+    }
+
+    // ============ СОХРАНЕНИЕ / ЗАГРУЗКА (LOCAL + FIREBASE) ============
+    function serializeAppData() {
+      return {
+        currency: appState.currency,
+        activeTabId: appState.activeTabId,
+        nextTabId: appState.nextTabId,
+        nextOpId: appState.nextOpId,
+        operations: appState.operations,
+        tabs: appState.tabs.map(t => ({
+          id: t.id,
+          name: t.name,
+          nextId: t.nextId,
+          zCounter: t.zCounter,
+          twoCatsHintShown: t.twoCatsHintShown,
+          toastShownForCategory: Array.from(t.toastShownForCategory || []),
+          bigCatHintShown: Array.from(t.bigCatHintShown || []),
+          camera: t.camera,
+          nodes: t.nodes
+        }))
+      };
+    }
+
+    function applySerializedData(data) {
+      if (!data || !Array.isArray(data.tabs) || data.tabs.length === 0) return;
+      appState.currency = data.currency || 'RUB';
+      appState.nextTabId = data.nextTabId || data.tabs.length + 1;
+      appState.nextOpId = data.nextOpId || (data.operations?.length || 0) + 1;
+      appState.operations = Array.isArray(data.operations) ? data.operations : [];
+      appState.tabs = data.tabs.map(t => ({
+        id: t.id,
+        name: t.name || `Вкладка ${t.id}`,
+        nextId: t.nextId || 1,
+        zCounter: t.zCounter || 10,
+        twoCatsHintShown: !!t.twoCatsHintShown,
+        toastShownForCategory: new Set(t.toastShownForCategory || []),
+        bigCatHintShown: new Set(t.bigCatHintShown || []),
+        highlightedCategoryId: null,
+        camera: t.camera || null,
+        nodes: Array.isArray(t.nodes) ? t.nodes : []
+      }));
+      appState.activeTabId = data.activeTabId || appState.tabs[0].id;
+      state = appState.tabs.find(t => t.id === appState.activeTabId) || appState.tabs[0];
+
+      renderTabsBar();
+      renderCanvasAll();
+      renderOperationsScreen();
+      renderCurrencyGrid();
+    }
+
+    let saveCloudTimer = null;
+    function persistData() {
+      const payload = serializeAppData();
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(payload));
+      } catch (_) {}
+
+      if (currentUser && fbDb) {
+        clearTimeout(saveCloudTimer);
+        setSyncBadge('syncing');
+        saveCloudTimer = setTimeout(async () => {
+          try {
+            const ref = doc(fbDb, 'artifacts', appId, 'users', currentUser.uid, 'data', 'mindmap');
+            await setDoc(ref, { payload: JSON.stringify(payload), updatedAt: Date.now() });
+            setSyncBadge('synced');
+          } catch (e) {
+            console.warn('Ошибка синхронизации:', e);
+            setSyncBadge('local');
+          }
+        }, 700);
+      }
+    }
+
+    function loadLocalData() {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (raw) {
+          applySerializedData(JSON.parse(raw));
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    async function loadCloudData() {
+      if (!currentUser || !fbDb) return;
+      try {
+        setSyncBadge('syncing');
+        const ref = doc(fbDb, 'artifacts', appId, 'users', currentUser.uid, 'data', 'mindmap');
+        const snap = await getDoc(ref);
+        if (snap.exists() && snap.data().payload) {
+          applySerializedData(JSON.parse(snap.data().payload));
+          showNotice('Данные загружены из облака');
+        } else {
+          await setDoc(ref, { payload: JSON.stringify(serializeAppData()), updatedAt: Date.now() });
+        }
+        setSyncBadge('synced');
+      } catch (e) {
+        console.warn('Ошибка загрузки из облака:', e);
+        setSyncBadge('local');
+      }
+    }
+
+    function setSyncBadge(status) {
+      if (status === 'synced') {
+        syncStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> В облаке`;
+      } else if (status === 'syncing') {
+        syncStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span> Сохранение…`;
+      } else {
+        syncStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Локально`;
+      }
+    }
+
+    // ============ НАВИГАЦИЯ МЕЖДУ 3 ЭКРАНАМИ ============
+    function switchScreen(name) {
+      appState.currentScreen = name;
+      screenSchema.classList.toggle('hidden', name !== 'schema');
+      screenOperations.classList.toggle('hidden', name !== 'operations');
+      screenSettings.classList.toggle('hidden', name !== 'settings');
+
+      navButtons.forEach(btn => {
+        const active = btn.dataset.screen === name;
+        btn.className = `nav-btn flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+          active
+            ? 'bg-slate-900 text-white shadow-sm'
+            : 'text-slate-600 hover:bg-slate-100'
+        }`;
+      });
+
+      if (name === 'schema') {
+        hideBulbToast();
+        setTimeout(() => { applyCamera(); updateLinks(); }, 20);
+      } else if (name === 'operations') {
+        hideBulbToast();
+        populateOperationSelects();
+        renderOperationsScreen();
+      } else if (name === 'settings') {
+        hideBulbToast();
+        renderCurrencyGrid();
+      }
+    }
+
+    navButtons.forEach(btn => {
+      btn.addEventListener('click', () => switchScreen(btn.dataset.screen));
+    });
+
+    // ============ КАМЕРА (PAN & ZOOM) ============
+    function centerCamera(scale = 1) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      camera.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+      camera.x = (vw - BOARD_W * camera.scale) / 2;
+      camera.y = (vh - BOARD_H * camera.scale) / 2;
+      applyCamera();
+    }
+
+    function clampCamera() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const scaledW = BOARD_W * camera.scale;
+      const scaledH = BOARD_H * camera.scale;
+      const pad = 140;
+
+      if (scaledW + pad * 2 <= vw) {
+        camera.x = (vw - scaledW) / 2;
+      } else {
+        camera.x = Math.min(pad, Math.max(vw - scaledW - pad, camera.x));
+      }
+
+      if (scaledH + pad * 2 <= vh) {
+        camera.y = (vh - scaledH) / 2;
+      } else {
+        camera.y = Math.min(pad, Math.max(vh - scaledH - pad, camera.y));
+      }
+    }
+
+    function applyCamera() {
+      clampCamera();
+      boardEl.style.transform = `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.scale})`;
+      zoomResetBtn.textContent = `${Math.round(camera.scale * 100)}%`;
+      if (state) {
+        state.camera = { x: camera.x, y: camera.y, scale: camera.scale };
+      }
+    }
+
+    function zoomAt(targetScale, sx = window.innerWidth / 2, sy = window.innerHeight / 2) {
+      const newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, targetScale));
+      if (Math.abs(newScale - camera.scale) < 0.0001) return;
+      const boardX = (sx - camera.x) / camera.scale;
+      const boardY = (sy - camera.y) / camera.scale;
+      camera.scale = newScale;
+      camera.x = sx - boardX * newScale;
+      camera.y = sy - boardY * newScale;
+      applyCamera();
+    }
+
+    function screenToBoard(clientX, clientY) {
+      return {
+        x: (clientX - camera.x) / camera.scale,
+        y: (clientY - camera.y) / camera.scale
+      };
+    }
+
+    // ============ ВКЛАДКИ ============
+    function renderTabsBar() {
+      tabsListEl.innerHTML = '';
+      appState.tabs.forEach(tab => {
+        const isActive = tab.id === appState.activeTabId;
+        const isEditing = tab.id === appState.editingTabId;
+
+        const wrap = document.createElement('div');
+        wrap.className = `shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+          isActive
+            ? 'bg-slate-900 text-white shadow-sm'
+            : 'bg-slate-100/80 hover:bg-slate-200/80 text-slate-600'
+        }`;
+
+        if (isEditing) {
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.value = tab.name;
+          input.className = 'w-24 sm:w-28 bg-white text-slate-900 text-xs font-semibold px-1.5 py-0.5 rounded-md outline-none';
+          const finishRename = () => {
+            const val = input.value.trim();
+            if (val) tab.name = val;
+            appState.editingTabId = null;
+            renderTabsBar();
+            persistData();
+          };
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') finishRename();
+            if (e.key === 'Escape') { appState.editingTabId = null; renderTabsBar(); }
+          });
+          input.addEventListener('blur', finishRename);
+          wrap.appendChild(input);
+          setTimeout(() => { input.focus(); input.select(); }, 10);
+        } else {
+          const label = document.createElement('span');
+          label.textContent = tab.name;
+          label.className = 'truncate max-w-[110px] sm:max-w-[140px]';
+          label.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            appState.editingTabId = tab.id;
+            renderTabsBar();
+          });
+          wrap.appendChild(label);
+
+          const editBtn = document.createElement('button');
+          editBtn.className = `ml-0.5 p-0.5 rounded-md transition-colors ${
+            isActive ? 'text-white/60 hover:text-white' : 'text-slate-400 hover:text-slate-700'
+          }`;
+          editBtn.title = 'Переименовать вкладку';
+          editBtn.innerHTML = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+          editBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            appState.editingTabId = tab.id;
+            renderTabsBar();
+          });
+          wrap.appendChild(editBtn);
+
+          wrap.addEventListener('click', () => {
+            if (tab.id !== appState.activeTabId) switchTab(tab.id);
+          });
+        }
+
+        tabsListEl.appendChild(wrap);
+      });
+    }
+
+    function switchTab(tabId) {
+      const target = appState.tabs.find(t => t.id === tabId);
+      if (!target) return;
+      state.camera = { x: camera.x, y: camera.y, scale: camera.scale };
+      appState.activeTabId = tabId;
+      state = target;
+      addTabBtn.classList.remove('tab-plus-highlight');
+      hideBulbToast();
+
+      if (state.camera) {
+        camera = { ...state.camera };
+        applyCamera();
+      } else {
+        centerCamera(window.innerWidth < 680 ? 0.88 : 1);
+      }
+
+      renderCanvasAll();
+      renderTabsBar();
+      persistData();
+    }
+
+    function addNewTab() {
+      const newId = appState.nextTabId++;
+      const newTab = createTabObject(newId, `Вкладка ${newId}`);
+      appState.tabs.push(newTab);
+      addTabBtn.classList.remove('tab-plus-highlight');
+      switchTab(newId);
+      showNotice(`Создана «${newTab.name}». Нажми карандаш, чтобы подписать`);
+    }
+
+    // ============ УМНЫЕ ПОДСКАЗКИ ============
+    function showToastMessage(text, highlightCategoryId = null, highlightTabPlus = false) {
+      bulbToastTextEl.textContent = text;
+      bulbToastEl.classList.remove('hidden');
+      if (highlightTabPlus) addTabBtn.classList.add('tab-plus-highlight');
+      if (highlightCategoryId) {
+        state.highlightedCategoryId = highlightCategoryId;
+        renderNodeElement(getNode(highlightCategoryId));
+      }
+    }
+
+    function showBulbToast(categoryId) {
+      if (state.toastShownForCategory.has(categoryId)) return;
+      state.toastShownForCategory.add(categoryId);
+      showToastMessage(
+        'если ты закончила категорию — нажми на галочку, чтобы вылез блок с общей стоимостью. Так тебе не нужно будет считать ❤️',
+        categoryId,
+        false
+      );
+    }
+
+    function checkTwoCategoriesHint() {
+      if (state.twoCatsHintShown) return;
+      const catCount = state.nodes.filter(n => n.type === 'category').length;
+      if (catCount >= 2 && appState.tabs.length === 1) {
+        state.twoCatsHintShown = true;
+        showToastMessage(
+          'упс! Закончилось место в пространстве? Есть вкладка! Нажми на + в верхнем левом углу, чтобы добавить ещё одно рабочее место. Ты даже сможешь подписать вкладку!',
+          null,
+          true
+        );
+      }
+    }
+
+    function checkBigCategoryHint(categoryId) {
+      if (!categoryId || state.bigCatHintShown.has(categoryId)) return;
+      const partsCount = state.nodes.filter(n => n.type === 'part' && n.parentId === categoryId).length;
+      if (partsCount >= 4) {
+        state.bigCatHintShown.add(categoryId);
+        showToastMessage('лучше создай новую вкладку чтобы не запутаться в записях!', null, true);
+      }
+    }
+
+    function hideBulbToast() {
+      bulbToastEl.classList.add('hidden');
+      addTabBtn.classList.remove('tab-plus-highlight');
+      if (state.highlightedCategoryId) {
+        const prev = getNode(state.highlightedCategoryId);
+        state.highlightedCategoryId = null;
+        if (prev) renderNodeElement(prev);
+      }
+    }
+
+    // ============ БЛОКИ НА ХОЛСТЕ ============
+    function updateEmptyState() {
+      if (state.nodes.length === 0) {
+        emptyStateEl.classList.remove('opacity-0', 'pointer-events-none');
+      } else {
+        emptyStateEl.classList.add('opacity-0', 'pointer-events-none');
+      }
+    }
+
+    function renderCanvasAll() {
+      canvasNodesEl.innerHTML = '';
+      linksLayerEl.innerHTML = '';
+      state.nodes.forEach(n => renderNodeElement(n, false));
+      updateEmptyState();
+      setTimeout(updateLinks, 20);
+    }
+
+    function addDraftBlock() {
+      const center = screenToBoard(window.innerWidth / 2, window.innerHeight / 2);
+      const offset = (state.nodes.length % 6) * 28;
+      const x = Math.max(24, Math.min(BOARD_W - 320, center.x - 140 + (offset - 60)));
+      const y = Math.max(24, Math.min(BOARD_H - 220, center.y - 70 + (offset - 40)));
+
+      const node = {
+        id: state.nextId++,
+        type: 'draft',
+        title: '',
+        description: '',
+        showDesc: false,
+        x,
+        y,
+        colorId: CATEGORY_COLORS[state.nextId % CATEGORY_COLORS.length].id,
+        parentId: null,
+        amount: null,
+        isAmountConfirmed: false,
+        isAddingMore: false,
+        isTotalShown: false,
+        showColorPicker: false,
+        zIndex: ++state.zCounter
+      };
+
+      state.nodes.push(node);
+      updateEmptyState();
+      renderNodeElement(node, true);
+      updateLinks();
+      persistData();
+    }
+
+    function confirmDraftTitle(node, rawTitle) {
+      const title = (rawTitle || '').trim();
+      if (!title) {
+        showNotice('Сначала введи название блока');
+        return;
+      }
+      node.title = title;
+      node.type = 'choose';
+      renderNodeElement(node, true);
+      updateLinks();
+      persistData();
+    }
+
+    function deleteNode(nodeId) {
+      const target = getNode(nodeId);
+      if (!target) return;
+
+      if (target.type === 'category') {
+        const childrenIds = state.nodes
+          .filter(n => (n.type === 'part' || n.type === 'total') && n.parentId === nodeId)
+          .map(n => n.id);
+        state.nodes = state.nodes.filter(n => n.id !== nodeId && !childrenIds.includes(n.id));
+        [nodeId, ...childrenIds].forEach(id => {
+          const el = document.getElementById(`node-${id}`);
+          if (el) el.remove();
+        });
+      } else if (target.type === 'total') {
+        const parent = getNode(target.parentId);
+        if (parent) {
+          parent.isTotalShown = false;
+          renderNodeElement(parent);
+        }
+        state.nodes = state.nodes.filter(n => n.id !== nodeId);
+        const el = document.getElementById(`node-${nodeId}`);
+        if (el) el.remove();
+      } else {
+        const parentId = target.parentId;
+        state.nodes = state.nodes.filter(n => n.id !== nodeId);
+        const el = document.getElementById(`node-${nodeId}`);
+        if (el) el.remove();
+        if (parentId) refreshCategoryTotal(parentId);
+      }
+
+      updateEmptyState();
+      updateLinks();
+      persistData();
+    }
+
+    function toggleCategoryTotal(categoryId) {
+      const cat = getNode(categoryId);
+      if (!cat) return;
+
+      if (state.highlightedCategoryId === categoryId) hideBulbToast();
+
+      let totalNode = state.nodes.find(n => n.type === 'total' && n.parentId === categoryId);
+      const catEl = document.getElementById(`node-${categoryId}`);
+      const catWidth = catEl ? catEl.offsetWidth : 260;
+
+      if (!totalNode) {
+        cat.isTotalShown = true;
+        const x = Math.min(BOARD_W - 250, cat.x + catWidth + 56);
+        const y = Math.max(24, cat.y - 6);
+
+        totalNode = {
+          id: state.nextId++,
+          type: 'total',
+          title: 'Общая стоимость',
+          parentId: categoryId,
+          colorId: cat.colorId,
+          x,
+          y,
+          zIndex: ++state.zCounter
+        };
+        state.nodes.push(totalNode);
+        renderNodeElement(cat);
+        renderNodeElement(totalNode, true);
+      } else {
+        refreshCategoryTotal(categoryId, true);
+      }
+
+      updateLinks();
+      persistData();
+    }
+
+    function refreshCategoryTotal(categoryId, bump = true, tab = state) {
+      const totalNode = tab.nodes.find(n => n.type === 'total' && n.parentId === categoryId);
+      if (!totalNode) return;
+      if (tab.id === state.id) {
+        renderNodeElement(totalNode);
+        if (bump) {
+          const valEl = document.querySelector(`#node-${totalNode.id} .total-amount-text`);
+          if (valEl) {
+            valEl.classList.remove('value-bump');
+            void valEl.offsetWidth;
+            valEl.classList.add('value-bump');
+          }
+        }
+      }
+    }
+
+    // Иконка заметки/описания для категорий и частей
+    function descButtonHtml(node) {
+      const hasDesc = node.description && node.description.trim().length > 0;
+      return `
+        <button
+          data-action="toggle-desc"
+          class="p-1 rounded-lg transition-colors ${hasDesc ? 'text-amber-500 bg-amber-50 hover:bg-amber-100' : 'text-slate-300 hover:text-slate-600 hover:bg-slate-100'}"
+          title="${hasDesc ? 'Открыть описание' : 'Добавить описание'}"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+            <path d="M14 2v6h6M8 13h8M8 17h5"/>
+          </svg>
+        </button>
+      `;
+    }
+
+    function descBoxHtml(node) {
+      if (!node.showDesc) return '';
+      return `
+        <div class="popover-enter mt-2.5 pt-2.5 border-t border-slate-100 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-slate-400">Описание / заметка</span>
+            <button data-action="close-desc" class="text-[11px] font-semibold text-slate-400 hover:text-slate-700">Готово</button>
+          </div>
+          <textarea
+            rows="2"
+            placeholder="Брокер, цель, детали покупки…"
+            class="desc-textarea w-full bg-slate-50 border border-slate-200 focus:border-slate-800 focus:bg-white rounded-xl px-2.5 py-1.5 text-xs text-slate-700 outline-none resize-none"
+          >${escapeHtml(node.description || '')}</textarea>
+        </div>
+      `;
+    }
+
+    function bindDescEvents(el, node) {
+      const toggleBtn = el.querySelector('[data-action="toggle-desc"]');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          node.showDesc = !node.showDesc;
+          renderNodeElement(node);
+          updateLinks();
+        });
+      }
+      const closeBtn = el.querySelector('[data-action="close-desc"]');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          node.showDesc = false;
+          renderNodeElement(node);
+          updateLinks();
+          persistData();
+        });
+      }
+      const ta = el.querySelector('.desc-textarea');
+      if (ta) {
+        ta.addEventListener('input', () => {
+          node.description = ta.value;
+          persistData();
+        });
+      }
+    }
+
+    function renderNodeElement(node, isNew = false) {
+      if (!node) return;
+      let el = document.getElementById(`node-${node.id}`);
+      const isFresh = !el;
+
+      if (!el) {
+        el = document.createElement('div');
+        el.id = `node-${node.id}`;
+        canvasNodesEl.appendChild(el);
+        makeDraggable(el, node);
+      }
+
+      el.style.left = `${node.x}px`;
+      el.style.top = `${node.y}px`;
+      el.style.zIndex = node.zIndex || 10;
+
+      const animClass = (isNew || isFresh) ? 'node-enter' : '';
+
+      if (node.type === 'draft') {
+        el.className = `node-card bg-white border-2 border-slate-200 rounded-2xl shadow-lg shadow-slate-900/5 p-3.5 w-[270px] sm:w-[290px] ${animClass}`;
+        el.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Новый блок</span>
+            <button data-action="delete" class="text-slate-300 hover:text-rose-500 transition-colors p-0.5 rounded-lg" title="Удалить">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <input
+              type="text"
+              value="${escapeHtml(node.title)}"
+              placeholder="Например: Кухня или Посуда"
+              class="draft-input flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2 text-sm font-medium text-slate-800 outline-none transition-all"
+            />
+            <button
+              data-action="confirm-title"
+              class="shrink-0 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white w-9 h-9 rounded-xl flex items-center justify-center transition-all"
+              title="Готово"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            </button>
+          </div>
+        `;
+        const input = el.querySelector('.draft-input');
+        setTimeout(() => input.focus(), 30);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') confirmDraftTitle(node, input.value);
+        });
+        el.querySelector('[data-action="confirm-title"]').addEventListener('click', () => {
+          confirmDraftTitle(node, input.value);
+        });
+      }
+
+      else if (node.type === 'choose') {
+        const categories = state.nodes.filter(n => n.type === 'category');
+        el.className = `node-card bg-white border-2 border-slate-300 rounded-2xl shadow-xl shadow-slate-900/10 p-3.5 w-[270px] sm:w-[290px] ${animClass}`;
+        el.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <span class="text-sm font-bold text-slate-800 truncate">${escapeHtml(node.title)}</span>
+            <button data-action="delete" class="text-slate-300 hover:text-rose-500 transition-colors p-0.5 rounded-lg" title="Удалить">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="popover-enter bg-slate-50 border border-slate-200/80 rounded-xl p-2 flex flex-col gap-2">
+            <span class="text-[11px] font-medium text-slate-500 px-1">Что это будет?</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                data-action="pick-category"
+                class="bg-white hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition-all active:scale-95"
+              >📁 Категория</button>
+              <button
+                data-action="pick-part"
+                class="bg-white hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-300 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 transition-all active:scale-95"
+              >↳ Часть</button>
+            </div>
+            ${node.choosingParent ? `
+              <div class="popover-enter pt-1 border-t border-slate-200/80 flex flex-col gap-1.5">
+                <span class="text-[11px] font-medium text-slate-500 px-1">К какой категории отнести?</span>
+                ${categories.length === 0 ? `
+                  <div class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
+                    Сначала создай хотя бы одну категорию 😊
+                  </div>
+                ` : `
+                  <div class="flex flex-col gap-1 max-h-36 overflow-y-auto custom-scroll">
+                    ${categories.map(cat => {
+                      const c = getColor(cat.colorId);
+                      return `
+                        <button
+                          data-parent-id="${cat.id}"
+                          class="flex items-center gap-2 w-full text-left bg-white hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-all"
+                        >
+                          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${c.hex}"></span>
+                          <span class="truncate">${escapeHtml(cat.title)}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                `}
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+        el.querySelector('[data-action="pick-category"]').addEventListener('click', () => {
+          node.type = 'category';
+          node.showColorPicker = true;
+          renderNodeElement(node, true);
+          updateLinks();
+          checkTwoCategoriesHint();
+          persistData();
+        });
+
+        el.querySelector('[data-action="pick-part"]').addEventListener('click', () => {
+          node.choosingParent = true;
+          renderNodeElement(node);
+        });
+
+        el.querySelectorAll('[data-parent-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const parentId = Number(btn.dataset.parentId);
+            const parent = getNode(parentId);
+            node.type = 'part';
+            node.parentId = parentId;
+            node.colorId = parent ? parent.colorId : 'indigo';
+            node.choosingParent = false;
+            node.isAmountConfirmed = false;
+            renderNodeElement(node, true);
+            updateLinks();
+            checkBigCategoryHint(parentId);
+            persistData();
+          });
+        });
+      }
+
+      else if (node.type === 'category') {
+        const color = getColor(node.colorId);
+        const isHighlighted = state.highlightedCategoryId === node.id;
+        el.className = `node-card bg-white rounded-2xl shadow-lg shadow-slate-900/5 p-3.5 min-w-[250px] max-w-[300px] ${animClass}`;
+        el.style.border = `2.5px solid ${color.hex}`;
+
+        el.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <button
+                data-action="toggle-colors"
+                class="w-4 h-4 rounded-full shrink-0 ring-2 ring-offset-1 transition-transform hover:scale-110"
+                style="background:${color.hex}; --tw-ring-color:${color.border}"
+                title="Сменить цвет категории"
+              ></button>
+              <span class="text-sm sm:text-[15px] font-bold text-slate-800 truncate">${escapeHtml(node.title)}</span>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              ${descButtonHtml(node)}
+              <button
+                data-action="toggle-total"
+                class="w-8 h-8 rounded-xl flex items-center justify-center transition-all active:scale-95 ${isHighlighted ? 'check-highlight' : ''}"
+                style="background:${node.isTotalShown ? color.hex : color.soft}; color:${node.isTotalShown ? '#ffffff' : color.text};"
+                title="Показать общую стоимость категории"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+              </button>
+              <button data-action="delete" class="text-slate-300 hover:text-rose-500 transition-colors p-1 rounded-lg" title="Удалить категорию">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          ${node.showColorPicker ? `
+            <div class="popover-enter mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1.5">
+              <span class="text-[11px] font-medium text-slate-400">Цвет:</span>
+              <div class="flex items-center gap-1.5">
+                ${CATEGORY_COLORS.map(c => `
+                  <button
+                    data-color-id="${c.id}"
+                    class="w-5 h-5 rounded-full transition-transform hover:scale-110 ${c.id === node.colorId ? 'ring-2 ring-offset-1 ring-slate-400 scale-110' : ''}"
+                    style="background:${c.hex}"
+                    title="${c.name}"
+                  ></button>
+                `).join('')}
+              </div>
+              <button data-action="close-colors" class="text-[11px] font-semibold text-slate-400 hover:text-slate-700 ml-1">OK</button>
+            </div>
+          ` : ''}
+
+          ${descBoxHtml(node)}
+        `;
+
+        el.querySelector('[data-action="toggle-colors"]').addEventListener('click', () => {
+          node.showColorPicker = !node.showColorPicker;
+          renderNodeElement(node);
+          updateLinks();
+        });
+
+        const closeColorsBtn = el.querySelector('[data-action="close-colors"]');
+        if (closeColorsBtn) {
+          closeColorsBtn.addEventListener('click', () => {
+            node.showColorPicker = false;
+            renderNodeElement(node);
+            updateLinks();
+          });
+        }
+
+        el.querySelectorAll('[data-color-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const newColor = btn.dataset.colorId;
+            node.colorId = newColor;
+            state.nodes.forEach(n => {
+              if ((n.type === 'part' || n.type === 'total') && n.parentId === node.id) {
+                n.colorId = newColor;
+                renderNodeElement(n);
+              }
+            });
+            renderNodeElement(node);
+            updateLinks();
+            persistData();
+          });
+        });
+
+        el.querySelector('[data-action="toggle-total"]').addEventListener('click', () => {
+          toggleCategoryTotal(node.id);
+        });
+
+        bindDescEvents(el, node);
+      }
+
+      else if (node.type === 'part') {
+        const color = getColor(node.colorId);
+        el.className = `node-card bg-white rounded-2xl shadow-md shadow-slate-900/5 px-3.5 py-2.5 min-w-[260px] max-w-[330px] ${animClass}`;
+        el.style.border = `2px solid ${color.border}`;
+
+        if (!node.isAmountConfirmed) {
+          el.innerHTML = `
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${color.hex}"></span>
+                <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(node.title)}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${descButtonHtml(node)}
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  value="${node.amount !== null ? node.amount : ''}"
+                  placeholder="Сумма"
+                  class="amount-input w-20 bg-slate-50 border border-slate-200 focus:border-slate-800 focus:bg-white rounded-lg px-2 py-1 text-xs font-semibold text-slate-800 outline-none text-right transition-all"
+                />
+                <button
+                  data-action="confirm-amount"
+                  class="w-7 h-7 rounded-lg flex items-center justify-center text-white transition-all active:scale-95"
+                  style="background:${color.hex}"
+                  title="Подтвердить сумму"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                </button>
+              </div>
+            </div>
+            ${descBoxHtml(node)}
+          `;
+          const input = el.querySelector('.amount-input');
+          setTimeout(() => input.focus(), 30);
+          const confirm = () => {
+            const val = parseFloat(input.value);
+            if (isNaN(val) || val < 0) {
+              showNotice('Введи сумму числом, например 1500');
+              input.focus();
+              return;
+            }
+            node.amount = val;
+            node.isAmountConfirmed = true;
+            node.isAddingMore = false;
+            renderNodeElement(node);
+            const amtEl = document.querySelector(`#node-${node.id} .part-amount-badge`);
+            if (amtEl) amtEl.classList.add('value-bump');
+            refreshCategoryTotal(node.parentId);
+            updateLinks();
+            persistData();
+            if (state.nodes.filter(n => n.type === 'part' && n.parentId === node.parentId).length >= 4) {
+              checkBigCategoryHint(node.parentId);
+            } else {
+              showBulbToast(node.parentId);
+            }
+          };
+          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirm(); });
+          el.querySelector('[data-action="confirm-amount"]').addEventListener('click', confirm);
+          bindDescEvents(el, node);
+        } else {
+          el.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${color.hex}"></span>
+                <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(node.title)}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${descButtonHtml(node)}
+                <span
+                  class="part-amount-badge text-xs font-bold px-2.5 py-1 rounded-lg whitespace-nowrap"
+                  style="background:${color.soft}; color:${color.text}"
+                >${formatMoney(node.amount)}</span>
+                <button
+                  data-action="toggle-add-more"
+                  class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm transition-all active:scale-90"
+                  title="Добавить ещё сумму к этой части"
+                >+</button>
+                <button data-action="delete" class="text-slate-300 hover:text-rose-500 transition-colors p-0.5 rounded-lg" title="Удалить">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+
+            ${node.isAddingMore ? `
+              <div class="popover-enter mt-2 pt-2 border-t border-slate-100 flex items-center gap-1.5">
+                <span class="text-[11px] font-medium text-slate-400">Добавить:</span>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="+ сумма"
+                  class="add-more-input flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-slate-800 focus:bg-white rounded-lg px-2 py-1 text-xs font-semibold text-slate-800 outline-none text-right"
+                />
+                <button
+                  data-action="apply-add-more"
+                  class="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 transition-all active:scale-95"
+                  style="background:${color.hex}"
+                  title="Прибавить"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                </button>
+              </div>
+            ` : ''}
+
+            ${descBoxHtml(node)}
+          `;
+
+          el.querySelector('[data-action="toggle-add-more"]').addEventListener('click', () => {
+            node.isAddingMore = !node.isAddingMore;
+            renderNodeElement(node);
+            updateLinks();
+          });
+
+          if (node.isAddingMore) {
+            const addInput = el.querySelector('.add-more-input');
+            setTimeout(() => addInput.focus(), 30);
+            const applyMore = () => {
+              const extra = parseFloat(addInput.value);
+              if (isNaN(extra) || extra <= 0) {
+                showNotice('Введи сумму, которую хочешь прибавить');
+                addInput.focus();
+                return;
+              }
+              node.amount = (Number(node.amount) || 0) + extra;
+              node.isAddingMore = false;
+              renderNodeElement(node);
+              const badge = document.querySelector(`#node-${node.id} .part-amount-badge`);
+              if (badge) badge.classList.add('value-bump');
+              refreshCategoryTotal(node.parentId, true);
+              updateLinks();
+              persistData();
+              showNotice(`+${formatMoney(extra)} добавлено к «${node.title}»`);
+            };
+            addInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyMore(); });
+            el.querySelector('[data-action="apply-add-more"]').addEventListener('click', applyMore);
+          }
+
+          bindDescEvents(el, node);
+        }
+      }
+
+      else if (node.type === 'total') {
+        const color = getColor(node.colorId);
+        const total = getCategoryTotal(node.parentId);
+        el.className = `node-card rounded-2xl shadow-xl shadow-slate-900/10 px-4 py-3 min-w-[205px] ${animClass}`;
+        el.style.background = color.hex;
+        el.style.border = `2px solid ${color.hex}`;
+
+        el.innerHTML = `
+          <div class="flex items-center justify-between gap-3 mb-0.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-white/80">Общая стоимость</span>
+            <button data-action="delete" class="text-white/60 hover:text-white transition-colors p-0.5 rounded-lg" title="Скрыть итог">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="total-amount-text text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+            ${formatMoney(total)}
+          </div>
+        `;
+      }
+
+      const delBtn = el.querySelector('[data-action="delete"]');
+      if (delBtn) {
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteNode(node.id);
+        });
+      }
+    }
+
+    function makeDraggable(el, node) {
+      let isDragging = false;
+      let startX = 0, startY = 0, origX = 0, origY = 0;
+
+      el.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, input, textarea, select')) return;
+        e.stopPropagation();
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        origX = node.x;
+        origY = node.y;
+        node.zIndex = ++state.zCounter;
+        el.style.zIndex = node.zIndex;
+        el.classList.add('dragging');
+        el.setPointerCapture(e.pointerId);
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = (e.clientX - startX) / camera.scale;
+        const dy = (e.clientY - startY) / camera.scale;
+        node.x = Math.max(16, Math.min(BOARD_W - 80, origX + dx));
+        node.y = Math.max(16, Math.min(BOARD_H - 60, origY + dy));
+        el.style.left = `${node.x}px`;
+        el.style.top = `${node.y}px`;
+        updateLinks();
+      });
+
+      const stopDrag = (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        el.classList.remove('dragging');
+        try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+        persistData();
+      };
+
+      el.addEventListener('pointerup', stopDrag);
+      el.addEventListener('pointercancel', stopDrag);
+    }
+
+    function updateLinks() {
+      const paths = [];
+      const boardRect = boardEl.getBoundingClientRect();
+      const s = camera.scale || 1;
+
+      state.nodes.forEach(node => {
+        if (!node.parentId) return;
+        const parent = getNode(node.parentId);
+        if (!parent) return;
+
+        const parentEl = document.getElementById(`node-${parent.id}`);
+        const childEl = document.getElementById(`node-${node.id}`);
+        if (!parentEl || !childEl) return;
+
+        const pRect = parentEl.getBoundingClientRect();
+        const cRect = childEl.getBoundingClientRect();
+        const color = getColor(parent.colorId);
+
+        const pLeft = (pRect.left - boardRect.left) / s;
+        const pTop = (pRect.top - boardRect.top) / s;
+        const pRight = (pRect.right - boardRect.left) / s;
+        const pBottom = (pRect.bottom - boardRect.top) / s;
+        const pW = pRect.width / s;
+        const pH = pRect.height / s;
+
+        const cLeft = (cRect.left - boardRect.left) / s;
+        const cTop = (cRect.top - boardRect.top) / s;
+        const cW = cRect.width / s;
+        const cH = cRect.height / s;
+
+        let x1, y1, x2, y2, d;
+        if (node.type === 'total') {
+          x1 = pRight;
+          y1 = pTop + pH / 2;
+          x2 = cLeft;
+          y2 = cTop + cH / 2;
+          const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
+          d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+        } else {
+          x1 = pLeft + pW / 2;
+          y1 = pBottom;
+          x2 = cLeft + cW / 2;
+          y2 = cTop;
+          const dy = Math.max(36, Math.abs(y2 - y1) * 0.55);
+          d = `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
+        }
+
+        const isTotal = node.type === 'total';
+        paths.push(`
+          <path d="${d}" stroke="${color.hex}" stroke-width="${isTotal ? 3 : 2.5}" stroke-opacity="${isTotal ? 0.9 : 0.72}" ${isTotal ? 'stroke-dasharray="6 5"' : ''} />
+          <circle cx="${x1}" cy="${y1}" r="4" fill="${color.hex}" />
+          <circle cx="${x2}" cy="${y2}" r="4" fill="${color.hex}" />
+        `);
+      });
+
+      linksLayerEl.innerHTML = paths.join('');
+    }
+
+    // ============ ЭКРАН ОПЕРАЦИЙ ============
+    function getAllCategoriesAcrossTabs() {
+      const list = [];
+      appState.tabs.forEach(tab => {
+        tab.nodes.filter(n => n.type === 'category').forEach(cat => {
+          list.push({ tabId: tab.id, tabName: tab.name, id: cat.id, title: cat.title, colorId: cat.colorId });
+        });
+      });
+      return list;
+    }
+
+    function populateOperationSelects() {
+      const cats = getAllCategoriesAcrossTabs();
+      if (cats.length === 0) {
+        opCategorySelect.innerHTML = `<option value="">Нет категорий — сначала создай на схеме</option>`;
+        opPartSelect.innerHTML = `<option value="">—</option>`;
+        return;
+      }
+      const prevVal = opCategorySelect.value;
+      opCategorySelect.innerHTML = cats.map(c =>
+        `<option value="${c.tabId}:${c.id}">${escapeHtml(c.title)} (${escapeHtml(c.tabName)})</option>`
+      ).join('');
+      if (prevVal && [...opCategorySelect.options].some(o => o.value === prevVal)) {
+        opCategorySelect.value = prevVal;
+      }
+      populatePartSelect();
+    }
+
+    function populatePartSelect() {
+      const val = opCategorySelect.value;
+      if (!val || !val.includes(':')) {
+        opPartSelect.innerHTML = `<option value="">Без привязки к части</option>`;
+        return;
+      }
+      const [tabId, catId] = val.split(':').map(Number);
+      const tab = appState.tabs.find(t => t.id === tabId);
+      const parts = tab ? tab.nodes.filter(n => n.type === 'part' && n.parentId === catId) : [];
+      opPartSelect.innerHTML = `<option value="">Создать/привязать автоматически</option>` +
+        parts.map(p => `<option value="${p.id}">${escapeHtml(p.title)} (${formatMoney(p.amount)})</option>`).join('');
+    }
+
+    opCategorySelect.addEventListener('change', populatePartSelect);
+
+    function setOpType(type) {
+      opType = type;
+      if (type === 'income') {
+        opTypeIncomeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-emerald-500 text-white shadow-sm';
+        opTypeExpenseBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700';
+      } else {
+        opTypeExpenseBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-rose-500 text-white shadow-sm';
+        opTypeIncomeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700';
+      }
+    }
+
+    opTypeIncomeBtn.addEventListener('click', () => setOpType('income'));
+    opTypeExpenseBtn.addEventListener('click', () => setOpType('expense'));
+
+    opForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const amount = parseFloat(opAmountInput.value);
+      const date = opDateInput.value || new Date().toISOString().slice(0, 10);
+      const note = opNoteInput.value.trim();
+
+      if (isNaN(amount) || amount <= 0) {
+        showNotice('Введи корректную сумму');
+        return;
+      }
+
+      let tabId = null, catId = null, catTitle = 'Без категории', partId = null, partTitle = '';
+      if (opCategorySelect.value && opCategorySelect.value.includes(':')) {
+        [tabId, catId] = opCategorySelect.value.split(':').map(Number);
+        const tab = appState.tabs.find(t => t.id === tabId);
+        const cat = tab ? getNode(catId, tab) : null;
+        if (tab && cat) {
+          catTitle = cat.title;
+          if (opPartSelect.value) {
+            partId = Number(opPartSelect.value);
+            const part = getNode(partId, tab);
+            if (part) {
+              partTitle = part.title;
+              part.amount = (Number(part.amount) || 0) + amount;
+              part.isAmountConfirmed = true;
+              if (tab.id === state.id) renderNodeElement(part);
+              refreshCategoryTotal(catId, true, tab);
+            }
+          } else if (note) {
+            // Автоматически создаём новую часть под этой категорией
+            const partsCount = tab.nodes.filter(n => n.type === 'part' && n.parentId === catId).length;
+            const newPart = {
+              id: tab.nextId++,
+              type: 'part',
+              title: note.slice(0, 26),
+              description: '',
+              showDesc: false,
+              parentId: catId,
+              colorId: cat.colorId,
+              amount,
+              isAmountConfirmed: true,
+              isAddingMore: false,
+              x: cat.x + (partsCount % 2) * 30 - 10,
+              y: cat.y + 115 + partsCount * 78,
+              zIndex: ++tab.zCounter
+            };
+            tab.nodes.push(newPart);
+            partId = newPart.id;
+            partTitle = newPart.title;
+            if (tab.id === state.id) {
+              renderNodeElement(newPart, true);
+              updateLinks();
+            }
+            refreshCategoryTotal(catId, true, tab);
+          }
+        }
+      }
+
+      appState.operations.unshift({
+        id: appState.nextOpId++,
+        type: opType,
+        date,
+        amount,
+        tabId,
+        catId,
+        catTitle,
+        partId,
+        partTitle,
+        note
+      });
+
+      opAmountInput.value = '';
+      opNoteInput.value = '';
+      populatePartSelect();
+      renderOperationsScreen();
+      persistData();
+      showNotice('Операция добавлена и схема обновлена');
+    });
+
+    opsPeriodFilter.addEventListener('change', renderOperationsScreen);
+
+    function renderOperationsScreen() {
+      const cur = getCurrency();
+      opsCurrencyBadge.textContent = `${cur.symbol} ${cur.code}`;
+
+      const filter = opsPeriodFilter.value;
+      const now = new Date();
+      const filtered = appState.operations.filter(op => {
+        if (filter === 'all') return true;
+        const d = new Date(op.date);
+        if (filter === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        if (filter === 'year') return d.getFullYear() === now.getFullYear();
+        return true;
+      });
+
+      const totalIncome = filtered.filter(o => o.type === 'income').reduce((s, o) => s + o.amount, 0);
+      const totalExpense = filtered.filter(o => o.type === 'expense').reduce((s, o) => s + o.amount, 0);
+      const balance = totalIncome - totalExpense;
+
+      opsTotalIncomeEl.textContent = formatMoney(totalIncome);
+      opsTotalExpenseEl.textContent = formatMoney(totalExpense);
+      opsTotalBalanceEl.textContent = (balance > 0 ? '+' : '') + formatMoney(balance);
+
+      if (filtered.length === 0) {
+        opsListEl.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-2xl p-6 text-center text-sm text-slate-500">
+            Пока нет записей за выбранный период. Добавь первую операцию выше!
+          </div>
+        `;
+        return;
+      }
+
+      // Группировка по датам
+      const groups = {};
+      filtered
+        .slice()
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id)
+        .forEach(op => {
+          const key = op.date || 'Без даты';
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(op);
+        });
+
+      opsListEl.innerHTML = Object.entries(groups).map(([date, items]) => {
+        const prettyDate = formatDateRu(date);
+        return `
+          <div class="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-sm">
+            <div class="px-4 py-2 bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500">
+              ${prettyDate}
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${items.map(op => `
+                <div class="px-4 py-3 flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold text-slate-800 truncate">
+                      ${escapeHtml(op.note || op.partTitle || op.catTitle)}
+                    </div>
+                    <div class="text-[11px] text-slate-500 truncate">
+                      ${escapeHtml(op.catTitle)}${op.partTitle ? ' → ' + escapeHtml(op.partTitle) : ''}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-sm font-extrabold ${op.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
+                      ${op.type === 'income' ? '+' : '−'}${formatMoney(op.amount)}
+                    </span>
+                    <button
+                      data-del-op="${op.id}"
+                      class="text-slate-300 hover:text-rose-500 p-1 rounded-lg transition-colors"
+                      title="Удалить запись"
+                    >
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      opsListEl.querySelectorAll('[data-del-op]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.delOp);
+          appState.operations = appState.operations.filter(o => o.id !== id);
+          renderOperationsScreen();
+          persistData();
+        });
+      });
+    }
+
+    function formatDateRu(iso) {
+      if (!iso || iso === 'Без даты') return 'Без даты';
+      const d = new Date(iso + 'T00:00:00');
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    // ============ ЭКРАН НАСТРОЕК (ВАЛЮТА И АККАУНТ) ============
+    function renderCurrencyGrid() {
+      currencyGrid.innerHTML = CURRENCIES.map(c => {
+        const active = c.code === appState.currency;
+        return `
+          <button
+            data-currency="${c.code}"
+            type="button"
+            class="flex items-center gap-2.5 p-3 rounded-2xl border text-left transition-all ${
+              active
+                ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
+                : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-800'
+            }"
+          >
+            <span class="w-8 h-8 rounded-xl flex items-center justify-center font-extrabold text-sm ${active ? 'bg-white/15 text-white' : 'bg-white text-slate-900 border border-slate-200'}">
+              ${c.symbol}
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold">${c.code}</div>
+              <div class="text-[10px] truncate ${active ? 'text-white/70' : 'text-slate-500'}">${c.name}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      currencyGrid.querySelectorAll('[data-currency]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.currency = btn.dataset.currency;
+          renderCurrencyGrid();
+          renderCanvasAll();
+          renderOperationsScreen();
+          persistData();
+          showNotice(`Валюта изменена на ${appState.currency}`);
+        });
+      });
+    }
+
+    // Переключение вкладок Вход / Регистрация
+    authTabLogin.addEventListener('click', () => {
+      authMode = 'login';
+      authTabLogin.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all';
+      authTabRegister.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition-all';
+      authSubmitBtn.textContent = 'Войти';
+    });
+
+    authTabRegister.addEventListener('click', () => {
+      authMode = 'register';
+      authTabRegister.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all';
+      authTabLogin.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-700 transition-all';
+      authSubmitBtn.textContent = 'Создать аккаунт';
+    });
+
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!fbAuth) {
+        showNotice('Облако Firebase не подключено — данные сохраняются локально');
+        return;
+      }
+      const email = authEmailInput.value.trim();
+      const password = authPasswordInput.value;
+      try {
+        if (authMode === 'register') {
+          await createUserWithEmailAndPassword(fbAuth, email, password);
+          showNotice('Аккаунт создан!');
+        } else {
+          await signInWithEmailAndPassword(fbAuth, email, password);
+          showNotice('Вы успешно вошли!');
+        }
+        authPasswordInput.value = '';
+      } catch (err) {
+        showNotice('Ошибка входа: проверь email и пароль (мин. 6 симв.)');
+        console.warn(err);
+      }
+    });
+
+    authLogoutBtn.addEventListener('click', async () => {
+      if (fbAuth) {
+        try { await signOut(fbAuth); } catch (_) {}
+      }
+      showNotice('Вы вышли из аккаунта');
+    });
+
+    authSyncNowBtn.addEventListener('click', () => {
+      persistData();
+      showNotice('Синхронизация запущена');
+    });
+
+    if (fbAuth) {
+      onAuthStateChanged(fbAuth, (user) => {
+        currentUser = user;
+        if (user) {
+          authLoggedOut.classList.add('hidden');
+          authLoggedIn.classList.remove('hidden');
+          authUserEmailEl.textContent = user.email || 'Аккаунт';
+          loadCloudData();
+        } else {
+          authLoggedOut.classList.remove('hidden');
+          authLoggedIn.classList.add('hidden');
+          setSyncBadge('local');
+        }
+      });
+    }
+
+    // ============ ПРИМЕР И ОЧИСТКА ============
+    function loadExample() {
+      clearCanvas(false);
+      centerCamera(window.innerWidth < 680 ? 0.85 : 1);
+      const cx = BOARD_W / 2;
+      const cy = BOARD_H / 2;
+
+      const cat1 = {
+        id: state.nextId++, type: 'category', title: 'Кухня',
+        description: 'Крупные покупки для дома', showDesc: false,
+        x: cx - 390, y: cy - 170, colorId: 'orange',
+        isTotalShown: true, showColorPicker: false, zIndex: ++state.zCounter
+      };
+      const part1 = {
+        id: state.nextId++, type: 'part', title: 'Посуда',
+        description: 'Кастрюли и тарелки', showDesc: false,
+        parentId: cat1.id, colorId: 'orange',
+        amount: 6400, isAmountConfirmed: true, isAddingMore: false,
+        x: cat1.x - 10, y: cat1.y + 115, zIndex: ++state.zCounter
+      };
+      const part2 = {
+        id: state.nextId++, type: 'part', title: 'Техника',
+        description: 'Миксер и микроволновка', showDesc: false,
+        parentId: cat1.id, colorId: 'orange',
+        amount: 14500, isAmountConfirmed: true, isAddingMore: false,
+        x: cat1.x + 25, y: cat1.y + 200, zIndex: ++state.zCounter
+      };
+      const total1 = {
+        id: state.nextId++, type: 'total', title: 'Общая стоимость',
+        parentId: cat1.id, colorId: 'orange',
+        x: cat1.x + 300, y: cat1.y - 10, zIndex: ++state.zCounter
+      };
+
+      const cat2 = {
+        id: state.nextId++, type: 'category', title: 'Пассивный доход',
+        description: 'Кэшбэки, дивиденды и вклады', showDesc: false,
+        x: cx + 170, y: cy - 170, colorId: 'emerald',
+        isTotalShown: false, showColorPicker: false, zIndex: ++state.zCounter
+      };
+      const pCash = {
+        id: state.nextId++, type: 'part', title: 'Кэшбэк',
+        description: '', showDesc: false,
+        parentId: cat2.id, colorId: 'emerald',
+        amount: 1850, isAmountConfirmed: true, isAddingMore: false,
+        x: cat2.x - 20, y: cat2.y + 115, zIndex: ++state.zCounter
+      };
+      const pDiv = {
+        id: state.nextId++, type: 'part', title: 'Дивиденды',
+        description: 'Сбербанк / Лукойл', showDesc: false,
+        parentId: cat2.id, colorId: 'emerald',
+        amount: 4200, isAmountConfirmed: true, isAddingMore: false,
+        x: cat2.x + 25, y: cat2.y + 200, zIndex: ++state.zCounter
+      };
+
+      state.nodes.push(cat1, part1, part2, total1, cat2, pCash, pDiv);
+      state.toastShownForCategory.add(cat1.id);
+
+      const today = new Date().toISOString().slice(0, 10);
+      if (appState.operations.length === 0) {
+        appState.operations.push(
+          { id: appState.nextOpId++, type: 'income', date: today, amount: 1850, tabId: state.id, catId: cat2.id, catTitle: 'Пассивный доход', partId: pCash.id, partTitle: 'Кэшбэк', note: 'Кэшбэк за месяц' },
+          { id: appState.nextOpId++, type: 'expense', date: today, amount: 6400, tabId: state.id, catId: cat1.id, catTitle: 'Кухня', partId: part1.id, partTitle: 'Посуда', note: 'Набор посуды' }
+        );
+      }
+
+      updateEmptyState();
+      state.nodes.forEach(n => renderNodeElement(n, true));
+      setTimeout(updateLinks, 40);
+      setTimeout(() => showBulbToast(cat2.id), 450);
+      persistData();
+      switchScreen('schema');
+    }
+
+    function clearCanvas(showMsg = true) {
+      state.nodes = [];
+      state.toastShownForCategory.clear();
+      state.twoCatsHintShown = false;
+      state.bigCatHintShown.clear();
+      state.highlightedCategoryId = null;
+      canvasNodesEl.innerHTML = '';
+      linksLayerEl.innerHTML = '';
+      hideBulbToast();
+      updateEmptyState();
+      persistData();
+      if (showMsg) showNotice('Вкладка очищена');
+    }
+
+    // ============ PAN & ZOOM ============
+    function setupPanAndZoom() {
+      let isPanning = false;
+      let panStartX = 0, panStartY = 0, camStartX = 0, camStartY = 0;
+
+      viewportEl.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') return;
+        if (e.target.closest('.node-card')) return;
+        isPanning = true;
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+        camStartX = camera.x;
+        camStartY = camera.y;
+        viewportEl.classList.add('panning');
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isPanning) return;
+        camera.x = camStartX + (e.clientX - panStartX);
+        camera.y = camStartY + (e.clientY - panStartY);
+        applyCamera();
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (!isPanning) return;
+        isPanning = false;
+        viewportEl.classList.remove('panning');
+      });
+
+      viewportEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.08 : 0.92;
+        zoomAt(camera.scale * factor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      let touchMode = null;
+      let tStartX = 0, tStartY = 0, tCamX = 0, tCamY = 0;
+      let pinchStartDist = 0, pinchStartScale = 1;
+
+      viewportEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          touchMode = 'pinch';
+          const dx = e.touches[1].clientX - e.touches[0].clientX;
+          const dy = e.touches[1].clientY - e.touches[0].clientY;
+          pinchStartDist = Math.hypot(dx, dy);
+          pinchStartScale = camera.scale;
+        } else if (e.touches.length === 1 && !e.target.closest('.node-card')) {
+          touchMode = 'pan';
+          tStartX = e.touches[0].clientX;
+          tStartY = e.touches[0].clientY;
+          tCamX = camera.x;
+          tCamY = camera.y;
+        }
+      }, { passive: true });
+
+      viewportEl.addEventListener('touchmove', (e) => {
+        if (touchMode === 'pinch' && e.touches.length === 2) {
+          e.preventDefault();
+          const dx = e.touches[1].clientX - e.touches[0].clientX;
+          const dy = e.touches[1].clientY - e.touches[0].clientY;
+          const dist = Math.hypot(dx, dy);
+          const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          if (pinchStartDist > 0) zoomAt(pinchStartScale * (dist / pinchStartDist), midX, midY);
+        } else if (touchMode === 'pan' && e.touches.length === 1) {
+          e.preventDefault();
+          camera.x = tCamX + (e.touches[0].clientX - tStartX);
+          camera.y = tCamY + (e.touches[0].clientY - tStartY);
+          applyCamera();
+        }
+      }, { passive: false });
+
+      viewportEl.addEventListener('touchend', (e) => {
+        if (e.touches.length === 0) touchMode = null;
+        else if (e.touches.length === 1 && !e.target.closest('.node-card')) {
+          touchMode = 'pan';
+          tStartX = e.touches[0].clientX;
+          tStartY = e.touches[0].clientY;
+          tCamX = camera.x;
+          tCamY = camera.y;
+        }
+      });
+    }
+
+    // ============ ПРИВЯЗКА КНОПОК И СТАРТ ============
+    addTabBtn.addEventListener('click', addNewTab);
+    addBlockBtn.addEventListener('click', addDraftBlock);
+    loadExampleBtn.addEventListener('click', loadExample);
+    clearCanvasBtn.addEventListener('click', () => clearCanvas(true));
+    closeToastBtn.addEventListener('click', hideBulbToast);
+
+    zoomInBtn.addEventListener('click', () => zoomAt(camera.scale + 0.15));
+    zoomOutBtn.addEventListener('click', () => zoomAt(camera.scale - 0.15));
+    zoomResetBtn.addEventListener('click', () => centerCamera(1));
+
+    settingsExampleBtn.addEventListener('click', loadExample);
+    settingsResetBtn.addEventListener('click', () => {
+      appState.tabs = [createTabObject(1, 'Вкладка 1')];
+      appState.activeTabId = 1;
+      appState.nextTabId = 2;
+      appState.operations = [];
+      appState.nextOpId = 1;
+      state = appState.tabs[0];
+      localStorage.removeItem(LOCAL_KEY);
+      renderTabsBar();
+      renderCanvasAll();
+      renderOperationsScreen();
+      persistData();
+      showNotice('Все данные сброшены');
+    });
+
+    window.addEventListener('resize', () => {
+      applyCamera();
+      updateLinks();
+    });
+
+    // Инициализация
+    opDateInput.value = new Date().toISOString().slice(0, 10);
+    setupPanAndZoom();
+    const hadLocal = loadLocalData();
+    if (!hadLocal) {
+      renderTabsBar();
+      centerCamera(window.innerWidth < 680 ? 0.88 : 1);
+      updateEmptyState();
+    } else if (state.camera) {
+      camera = { ...state.camera };
+      applyCamera();
+    } else {
+      centerCamera(window.innerWidth < 680 ? 0.88 : 1);
+    }
+    renderCurrencyGrid();
+  </script>
+</body>
+</html>
