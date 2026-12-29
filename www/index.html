@@ -182,6 +182,11 @@
       scrollbar-width: none;
     }
 
+    #tabs-bar {
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+    }
+
     /* Вьюпорт и увеличенный холст 2600x1800 */
     #viewport {
       position: fixed;
@@ -447,6 +452,92 @@
     </div>
   </section>
 
+  <!-- ==================== ЭКРАН 2.5: ЦЕЛИ ==================== -->
+  <section
+    id="screen-goals"
+    class="screen-overlay fixed inset-0 z-30 bg-slate-50 hidden overflow-y-auto custom-scroll pb-24"
+  >
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
+      <div class="flex items-center justify-between gap-3 mb-5">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Цели</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Записывай цели, сроки и пополнения — итог и остаток считаются сами</p>
+        </div>
+        <div id="goals-currency-badge" class="shrink-0 text-xs font-bold bg-white border border-slate-200 text-slate-700 px-3 py-1.5 rounded-xl shadow-sm">
+          ₽ RUB
+        </div>
+      </div>
+
+      <!-- Сводка по целям -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5 mb-5">
+        <div class="bg-white border border-indigo-200/80 rounded-2xl p-3 sm:p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 mb-1">Всего нужно</div>
+          <div id="goals-total-target" class="text-sm sm:text-xl font-extrabold text-slate-900 truncate">0 ₽</div>
+        </div>
+        <div class="bg-white border border-emerald-200/80 rounded-2xl p-3 sm:p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 mb-1">Накоплено</div>
+          <div id="goals-total-saved" class="text-sm sm:text-xl font-extrabold text-emerald-700 truncate">0 ₽</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Осталось</div>
+          <div id="goals-total-left" class="text-sm sm:text-xl font-extrabold text-white truncate">0 ₽</div>
+        </div>
+      </div>
+
+      <!-- Форма добавления новой цели -->
+      <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-5 shadow-sm mb-6">
+        <h2 class="text-sm sm:text-base font-bold text-slate-800 mb-3.5">Новая цель</h2>
+        <form id="goal-form" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-3">
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Название цели</label>
+            <input
+              id="goal-title"
+              type="text"
+              required
+              placeholder="Например: Отпуск, Новый телефон, Ремонт"
+              class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition-all"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Нужная сумма</label>
+            <input
+              id="goal-target"
+              type="number"
+              step="any"
+              min="1"
+              required
+              placeholder="Например: 20000"
+              class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none transition-all"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Срок (до какого числа)</label>
+            <input
+              id="goal-deadline"
+              type="date"
+              class="w-full bg-slate-50 border border-slate-200 focus:border-slate-900 focus:bg-white rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition-all"
+            />
+          </div>
+          <div class="flex items-end">
+            <button
+              type="submit"
+              class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm py-2.5 rounded-xl shadow-md shadow-slate-900/10 transition-all"
+            >
+              + Создать цель
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Список целей -->
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-slate-800">Мои цели</h2>
+        <span id="goals-count-label" class="text-xs font-semibold text-slate-400">0 шт.</span>
+      </div>
+      <div id="goals-list" class="flex flex-col gap-4"></div>
+    </div>
+  </section>
+
   <!-- ==================== ЭКРАН 3: НАСТРОЙКИ ==================== -->
   <section
     id="screen-settings"
@@ -568,21 +659,28 @@
   <nav class="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl shadow-slate-900/10 p-1.5 rounded-2xl">
     <button
       data-screen="schema"
-      class="nav-btn flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-slate-900 text-white shadow-sm"
+      class="nav-btn flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-slate-900 text-white shadow-sm"
     >
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="9" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4M17.5 10v2.5a1.5 1.5 0 01-1.5 1.5h-2"/></svg>
       <span>Схема</span>
     </button>
     <button
+      data-screen="goals"
+      class="nav-btn flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-slate-100"
+    >
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+      <span>Цели</span>
+    </button>
+    <button
       data-screen="operations"
-      class="nav-btn flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-slate-100"
+      class="nav-btn flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-slate-100"
     >
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
       <span>Операции</span>
     </button>
     <button
       data-screen="settings"
-      class="nav-btn flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-slate-100"
+      class="nav-btn flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:bg-slate-100"
     >
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
       <span>Настройки</span>
@@ -688,6 +786,9 @@
       editingTabId: null,
       operations: [],
       nextOpId: 1,
+      goals: [],
+      nextGoalId: 1,
+      nextContribId: 1,
       currentScreen: 'schema'
     };
 
@@ -699,6 +800,7 @@
 
     // ============ ССЫЛКИ НА DOM ============
     const screenSchema = document.getElementById('screen-schema');
+    const screenGoals = document.getElementById('screen-goals');
     const screenOperations = document.getElementById('screen-operations');
     const screenSettings = document.getElementById('screen-settings');
     const navButtons = document.querySelectorAll('.nav-btn');
@@ -721,6 +823,18 @@
     const closeToastBtn = document.getElementById('close-toast-btn');
     const miniNoticeEl = document.getElementById('mini-notice');
     const miniNoticeTextEl = document.getElementById('mini-notice-text');
+
+    // DOM целей
+    const goalsCurrencyBadge = document.getElementById('goals-currency-badge');
+    const goalsTotalTargetEl = document.getElementById('goals-total-target');
+    const goalsTotalSavedEl = document.getElementById('goals-total-saved');
+    const goalsTotalLeftEl = document.getElementById('goals-total-left');
+    const goalsCountLabel = document.getElementById('goals-count-label');
+    const goalForm = document.getElementById('goal-form');
+    const goalTitleInput = document.getElementById('goal-title');
+    const goalTargetInput = document.getElementById('goal-target');
+    const goalDeadlineInput = document.getElementById('goal-deadline');
+    const goalsListEl = document.getElementById('goals-list');
 
     // DOM операций
     const opsCurrencyBadge = document.getElementById('ops-currency-badge');
@@ -810,6 +924,9 @@
         nextTabId: appState.nextTabId,
         nextOpId: appState.nextOpId,
         operations: appState.operations,
+        nextGoalId: appState.nextGoalId,
+        nextContribId: appState.nextContribId,
+        goals: appState.goals,
         tabs: appState.tabs.map(t => ({
           id: t.id,
           name: t.name,
@@ -830,6 +947,9 @@
       appState.nextTabId = data.nextTabId || data.tabs.length + 1;
       appState.nextOpId = data.nextOpId || (data.operations?.length || 0) + 1;
       appState.operations = Array.isArray(data.operations) ? data.operations : [];
+      appState.nextGoalId = data.nextGoalId || (data.goals?.length || 0) + 1;
+      appState.nextContribId = data.nextContribId || 1;
+      appState.goals = Array.isArray(data.goals) ? data.goals : [];
       appState.tabs = data.tabs.map(t => ({
         id: t.id,
         name: t.name || `Вкладка ${t.id}`,
@@ -847,8 +967,10 @@
 
       renderTabsBar();
       renderCanvasAll();
+      renderGoalsScreen();
       renderOperationsScreen();
-      renderCurrencyGrid();
+      renderGoalsScreen();
+    renderCurrencyGrid();
     }
 
     let saveCloudTimer = null;
@@ -918,12 +1040,13 @@
     function switchScreen(name) {
       appState.currentScreen = name;
       screenSchema.classList.toggle('hidden', name !== 'schema');
+      screenGoals.classList.toggle('hidden', name !== 'goals');
       screenOperations.classList.toggle('hidden', name !== 'operations');
       screenSettings.classList.toggle('hidden', name !== 'settings');
 
       navButtons.forEach(btn => {
         const active = btn.dataset.screen === name;
-        btn.className = `nav-btn flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+        btn.className = `nav-btn flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
           active
             ? 'bg-slate-900 text-white shadow-sm'
             : 'text-slate-600 hover:bg-slate-100'
@@ -933,6 +1056,9 @@
       if (name === 'schema') {
         hideBulbToast();
         setTimeout(() => { applyCamera(); updateLinks(); }, 20);
+      } else if (name === 'goals') {
+        hideBulbToast();
+        renderGoalsScreen();
       } else if (name === 'operations') {
         hideBulbToast();
         populateOperationSelects();
@@ -1181,6 +1307,7 @@
         type: 'draft',
         title: '',
         description: '',
+        dueDate: '',
         showDesc: false,
         x,
         y,
@@ -1303,7 +1430,7 @@
 
     // Иконка заметки/описания для категорий и частей
     function descButtonHtml(node) {
-      const hasDesc = node.description && node.description.trim().length > 0;
+      const hasDesc = (node.description && node.description.trim().length > 0) || !!node.dueDate;
       return `
         <button
           data-action="toggle-desc"
@@ -1318,18 +1445,41 @@
       `;
     }
 
+    function nodeDateBadgeHtml(node) {
+      if (!node.dueDate) return '';
+      return `
+        <button
+          data-action="edit-date"
+          class="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-lg transition-colors"
+          title="Изменить срок / дату"
+        >
+          📅 ${formatDateRu(node.dueDate)}
+        </button>
+      `;
+    }
+
     function descBoxHtml(node) {
       if (!node.showDesc) return '';
       return `
-        <div class="popover-enter mt-2.5 pt-2.5 border-t border-slate-100 flex flex-col gap-1.5">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-medium text-slate-400">Описание / заметка</span>
+        <div class="popover-enter mt-2.5 pt-2.5 border-t border-slate-100 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-medium text-slate-400">Срок и заметка</span>
             <button data-action="close-desc" class="text-[11px] font-semibold text-slate-400 hover:text-slate-700">Готово</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input
+              type="date"
+              value="${escapeHtml(node.dueDate || '')}"
+              class="node-date-input flex-1 bg-slate-50 border border-slate-200 focus:border-slate-800 focus:bg-white rounded-lg px-2 py-1 text-[11px] font-medium text-slate-700 outline-none"
+            />
+            ${node.dueDate ? `
+              <button data-action="clear-date" class="text-[11px] font-semibold text-slate-400 hover:text-rose-500 px-1.5 py-1 rounded-lg" title="Убрать дату">✕</button>
+            ` : ''}
           </div>
           <textarea
             rows="2"
             placeholder="Брокер, цель, детали покупки…"
-            class="desc-textarea w-full bg-slate-50 border border-slate-200 focus:border-slate-800 focus:bg-white rounded-xl px-2.5 py-1.5 text-xs text-slate-700 outline-none resize-none"
+            class="desc-textarea w-full bg-slate-50 border border-slate-200 focus:border-slate-800 focus:bg-white rounded-xl px-2.5 py-1.5 text-xs text-slate-700 outline-none resize-none overflow-hidden leading-relaxed"
           >${escapeHtml(node.description || '')}</textarea>
         </div>
       `;
@@ -1355,10 +1505,50 @@
           persistData();
         });
       }
+      const editDateBtn = el.querySelector('[data-action="edit-date"]');
+      if (editDateBtn) {
+        editDateBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          node.showDesc = true;
+          renderNodeElement(node);
+          updateLinks();
+          const di = document.querySelector(`#node-${node.id} .node-date-input`);
+          if (di) {
+            if (di.showPicker) di.showPicker();
+            else di.focus();
+          }
+        });
+      }
+      const dateInput = el.querySelector('.node-date-input');
+      if (dateInput) {
+        dateInput.addEventListener('change', () => {
+          node.dueDate = dateInput.value || '';
+          renderNodeElement(node);
+          updateLinks();
+          persistData();
+        });
+      }
+      const clearDateBtn = el.querySelector('[data-action="clear-date"]');
+      if (clearDateBtn) {
+        clearDateBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          node.dueDate = '';
+          renderNodeElement(node);
+          updateLinks();
+          persistData();
+        });
+      }
       const ta = el.querySelector('.desc-textarea');
       if (ta) {
+        const autoGrow = () => {
+          ta.style.height = 'auto';
+          ta.style.height = Math.max(54, ta.scrollHeight) + 'px';
+        };
+        autoGrow();
         ta.addEventListener('input', () => {
           node.description = ta.value;
+          autoGrow();
+          updateLinks();
           persistData();
         });
       }
@@ -1549,6 +1739,7 @@
             </div>
           ` : ''}
 
+          ${nodeDateBadgeHtml(node)}
           ${descBoxHtml(node)}
         `;
 
@@ -1622,7 +1813,8 @@
                 </button>
               </div>
             </div>
-            ${descBoxHtml(node)}
+            ${nodeDateBadgeHtml(node)}
+          ${descBoxHtml(node)}
           `;
           const input = el.querySelector('.amount-input');
           setTimeout(() => input.focus(), 30);
@@ -1696,7 +1888,8 @@
               </div>
             ` : ''}
 
-            ${descBoxHtml(node)}
+            ${nodeDateBadgeHtml(node)}
+          ${descBoxHtml(node)}
           `;
 
           el.querySelector('[data-action="toggle-add-more"]').addEventListener('click', () => {
@@ -1859,6 +2052,319 @@
       });
 
       linksLayerEl.innerHTML = paths.join('');
+    }
+
+    // ============ ЭКРАН ЦЕЛЕЙ ============
+    goalForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = goalTitleInput.value.trim();
+      const target = parseFloat(goalTargetInput.value);
+      const deadline = goalDeadlineInput.value || '';
+
+      if (!title || isNaN(target) || target <= 0) {
+        showNotice('Укажи название цели и нужную сумму');
+        return;
+      }
+
+      appState.goals.unshift({
+        id: appState.nextGoalId++,
+        title,
+        target,
+        deadline,
+        contributions: [],
+        showAddForm: false,
+        showHistory: true
+      });
+
+      goalTitleInput.value = '';
+      goalTargetInput.value = '';
+      goalDeadlineInput.value = '';
+      renderGoalsScreen();
+      persistData();
+      showNotice(`Цель «${title}» создана!`);
+    });
+
+    function getGoalSaved(goal) {
+      return (goal.contributions || []).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+    }
+
+    function renderGoalsScreen() {
+      const cur = getCurrency();
+      goalsCurrencyBadge.textContent = `${cur.symbol} ${cur.code}`;
+
+      const totalTarget = appState.goals.reduce((s, g) => s + (Number(g.target) || 0), 0);
+      const totalSaved = appState.goals.reduce((s, g) => s + getGoalSaved(g), 0);
+      const totalLeft = Math.max(0, totalTarget - totalSaved);
+
+      goalsTotalTargetEl.textContent = formatMoney(totalTarget);
+      goalsTotalSavedEl.textContent = formatMoney(totalSaved);
+      goalsTotalLeftEl.textContent = formatMoney(totalLeft);
+      goalsCountLabel.textContent = `${appState.goals.length} шт.`;
+
+      if (appState.goals.length === 0) {
+        goalsListEl.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3 text-2xl">🎯</div>
+            <div class="text-sm font-bold text-slate-800 mb-1">Пока нет ни одной цели</div>
+            <div class="text-xs text-slate-500">Заполни форму выше: название, нужную сумму и срок — а потом просто добавляй взносы по месяцам или дням.</div>
+          </div>
+        `;
+        return;
+      }
+
+      const todayIso = new Date().toISOString().slice(0, 10);
+
+      goalsListEl.innerHTML = appState.goals.map(goal => {
+        const saved = getGoalSaved(goal);
+        const target = Number(goal.target) || 0;
+        const left = Math.max(0, target - saved);
+        const pct = target > 0 ? Math.min(100, Math.round((saved / target) * 100)) : 0;
+        const isDone = saved >= target && target > 0;
+        const contribs = (goal.contributions || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
+
+        return `
+          <div class="bg-white border ${isDone ? 'border-emerald-300' : 'border-slate-200/90'} rounded-3xl p-4 sm:p-5 shadow-sm">
+            <!-- Шапка цели -->
+            <div class="flex items-start justify-between gap-3 mb-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-base sm:text-lg font-extrabold text-slate-900 break-words">${escapeHtml(goal.title)}</h3>
+                  ${isDone ? '<span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">Выполнено</span>' : ''}
+                </div>
+                <div class="flex items-center gap-2 mt-1 flex-wrap text-xs">
+                  ${goal.deadline ? `
+                    <span class="inline-flex items-center gap-1 font-semibold bg-amber-50 text-amber-800 border border-amber-200/70 px-2.5 py-0.5 rounded-lg">
+                      📅 Срок: ${formatDateRu(goal.deadline)}
+                    </span>
+                  ` : `
+                    <span class="text-slate-400">Без срока</span>
+                  `}
+                  <button data-edit-deadline="${goal.id}" class="text-[11px] font-semibold text-indigo-600 hover:underline">
+                    ${goal.deadline ? 'Изменить срок' : '+ Указать срок'}
+                  </button>
+                </div>
+              </div>
+              <button
+                data-del-goal="${goal.id}"
+                class="shrink-0 text-slate-300 hover:text-rose-500 p-1 rounded-lg transition-colors"
+                title="Удалить цель"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+
+            <!-- Цифры и прогресс -->
+            <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-2xl p-2.5 mb-3">
+              <div>
+                <div class="text-[10px] font-semibold text-slate-400 uppercase">Накоплено</div>
+                <div class="text-xs sm:text-sm font-extrabold text-emerald-600 truncate">${formatMoney(saved)}</div>
+              </div>
+              <div class="border-x border-slate-200/80 px-1">
+                <div class="text-[10px] font-semibold text-slate-400 uppercase">Нужно</div>
+                <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${formatMoney(target)}</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-semibold text-slate-400 uppercase">Осталось</div>
+                <div class="text-xs sm:text-sm font-extrabold ${isDone ? 'text-emerald-600' : 'text-slate-700'} truncate">${isDone ? '0 ₽' : formatMoney(left)}</div>
+              </div>
+            </div>
+
+            <div class="mb-3.5">
+              <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+                <span class="${isDone ? 'text-emerald-600' : 'text-slate-600'}">Прогресс</span>
+                <span class="${isDone ? 'text-emerald-600' : 'text-indigo-600'}">${pct}%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  class="h-full rounded-full transition-all duration-300 ${isDone ? 'bg-emerald-500' : 'bg-indigo-600'}"
+                  style="width: ${pct}%"
+                ></div>
+              </div>
+            </div>
+
+            <!-- Кнопка добавления взноса -->
+            <div class="flex items-center gap-2 mb-3">
+              <button
+                data-toggle-contrib="${goal.id}"
+                type="button"
+                class="flex-1 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-xs sm:text-sm py-2.5 rounded-xl shadow-sm transition-all"
+              >
+                ${goal.showAddForm ? 'Скрыть форму взноса' : '+ Добавить взнос'}
+              </button>
+              ${contribs.length > 0 ? `
+                <button
+                  data-toggle-history="${goal.id}"
+                  type="button"
+                  class="shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs px-3 py-2.5 rounded-xl transition-all"
+                >
+                  ${goal.showHistory ? 'Скрыть' : `История (${contribs.length})`}
+                </button>
+              ` : ''}
+            </div>
+
+            ${goal.showAddForm ? `
+              <form data-contrib-form="${goal.id}" class="popover-enter bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-3 mb-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold text-indigo-900/70 mb-1">Дата</label>
+                  <input
+                    name="date"
+                    type="date"
+                    value="${todayIso}"
+                    required
+                    class="w-full bg-white border border-indigo-200 focus:border-indigo-600 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-indigo-900/70 mb-1">Сумма взноса</label>
+                  <input
+                    name="amount"
+                    type="number"
+                    step="any"
+                    min="0.01"
+                    required
+                    placeholder="Например: 5000"
+                    class="w-full bg-white border border-indigo-200 focus:border-indigo-600 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-indigo-900/70 mb-1">Комментарий (по желанию)</label>
+                  <input
+                    name="note"
+                    type="text"
+                    placeholder="Например: за январь"
+                    class="w-full bg-white border border-indigo-200 focus:border-indigo-600 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 outline-none"
+                  />
+                </div>
+                <div class="sm:col-span-3 pt-1">
+                  <button
+                    type="submit"
+                    class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-2 rounded-xl transition-all"
+                  >
+                    Сохранить взнос
+                  </button>
+                </div>
+              </form>
+            ` : ''}
+
+            <!-- История взносов -->
+            ${goal.showHistory && contribs.length > 0 ? `
+              <div class="border-t border-slate-100 pt-2.5 flex flex-col gap-1.5">
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">История пополнений</div>
+                ${contribs.map(c => `
+                  <div class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2 text-xs">
+                    <div class="min-w-0">
+                      <span class="font-semibold text-slate-700">${formatDateRu(c.date)}</span>
+                      ${c.note ? `<span class="text-slate-500"> · ${escapeHtml(c.note)}</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="font-extrabold text-emerald-600">+${formatMoney(c.amount)}</span>
+                      <button
+                        data-del-contrib="${goal.id}:${c.id}"
+                        class="text-slate-300 hover:text-rose-500 p-0.5 transition-colors"
+                        title="Удалить взнос"
+                      >
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      // Привязка обработчиков целей
+      goalsListEl.querySelectorAll('[data-del-goal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.delGoal);
+          appState.goals = appState.goals.filter(g => g.id !== id);
+          renderGoalsScreen();
+          persistData();
+          showNotice('Цель удалена');
+        });
+      });
+
+      goalsListEl.querySelectorAll('[data-edit-deadline]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.editDeadline);
+          const goal = appState.goals.find(g => g.id === id);
+          if (!goal) return;
+          const picker = document.createElement('input');
+          picker.type = 'date';
+          picker.value = goal.deadline || '';
+          picker.style.position = 'fixed';
+          picker.style.opacity = '0';
+          document.body.appendChild(picker);
+          picker.addEventListener('change', () => {
+            goal.deadline = picker.value;
+            picker.remove();
+            renderGoalsScreen();
+            persistData();
+          });
+          if (picker.showPicker) picker.showPicker();
+          else picker.click();
+        });
+      });
+
+      goalsListEl.querySelectorAll('[data-toggle-contrib]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.toggleContrib);
+          const goal = appState.goals.find(g => g.id === id);
+          if (!goal) return;
+          goal.showAddForm = !goal.showAddForm;
+          renderGoalsScreen();
+        });
+      });
+
+      goalsListEl.querySelectorAll('[data-toggle-history]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.toggleHistory);
+          const goal = appState.goals.find(g => g.id === id);
+          if (!goal) return;
+          goal.showHistory = !goal.showHistory;
+          renderGoalsScreen();
+        });
+      });
+
+      goalsListEl.querySelectorAll('[data-contrib-form]').forEach(form => {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const goalId = Number(form.dataset.contribForm);
+          const goal = appState.goals.find(g => g.id === goalId);
+          if (!goal) return;
+          const amount = parseFloat(form.amount.value);
+          const date = form.date.value || new Date().toISOString().slice(0, 10);
+          const note = form.note.value.trim();
+          if (isNaN(amount) || amount <= 0) {
+            showNotice('Введи сумму взноса');
+            return;
+          }
+          if (!Array.isArray(goal.contributions)) goal.contributions = [];
+          goal.contributions.push({
+            id: appState.nextContribId++,
+            date,
+            amount,
+            note
+          });
+          goal.showAddForm = false;
+          goal.showHistory = true;
+          renderGoalsScreen();
+          persistData();
+          showNotice(`+${formatMoney(amount)} добавлено к «${goal.title}»`);
+        });
+      });
+
+      goalsListEl.querySelectorAll('[data-del-contrib]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [goalId, contribId] = btn.dataset.delContrib.split(':').map(Number);
+          const goal = appState.goals.find(g => g.id === goalId);
+          if (!goal) return;
+          goal.contributions = (goal.contributions || []).filter(c => c.id !== contribId);
+          renderGoalsScreen();
+          persistData();
+        });
+      });
     }
 
     // ============ ЭКРАН ОПЕРАЦИЙ ============
@@ -2125,6 +2631,7 @@
           appState.currency = btn.dataset.currency;
           renderCurrencyGrid();
           renderCanvasAll();
+          renderGoalsScreen();
           renderOperationsScreen();
           persistData();
           showNotice(`Валюта изменена на ${appState.currency}`);
@@ -2387,6 +2894,9 @@
       appState.nextTabId = 2;
       appState.operations = [];
       appState.nextOpId = 1;
+      appState.goals = [];
+      appState.nextGoalId = 1;
+      appState.nextContribId = 1;
       state = appState.tabs[0];
       localStorage.removeItem(LOCAL_KEY);
       renderTabsBar();
