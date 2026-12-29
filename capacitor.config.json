@@ -1,0 +1,6 @@
+{
+  "appId": "com.geminivictor.finmap",
+  "appName": "Finmap",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
